@@ -1,0 +1,30 @@
+# 小小送貨日
+
+療癒系送咖啡網頁遊戲原型（Three.js）。
+
+## 怎麼開
+
+遊戲要用本機伺服器開，直接雙擊 index.html 會讀不到 models/ 裡的模型。三種方法擇一：
+
+1. VS Code 安裝 Live Server 擴充功能（開專案時會提示），在 index.html 上按右鍵 → Open with Live Server。
+2. 終端機執行 `npx serve .`，再開它顯示的網址。
+3. 終端機執行 `python -m http.server 8000`，再開 http://localhost:8000。
+
+## 換成精緻模型
+
+1. 用 Blender 開空白檔，到 Scripting 分頁貼上 `blender/` 裡的腳本執行（每個角色一個空白 .blend 檔）。
+2. 把匯出的 `char_*.glb` 放進 `models/`。
+3. 重新整理遊戲頁面，就會自動換上。
+
+## 地中海風格建築與道具（blender/scene_med_*.py）
+
+| 腳本 | 匯出內容 |
+|---|---|
+| `scene_med_cafe.py` | 咖啡店一樓 `bld_cafe`、二樓與屋頂 `bld_cafe_upper` |
+| `scene_med_town.py` | 麵包店、Mori 的家、Juno 畫室、Lulu 的家、Vega 觀星塔、郵局 |
+| `scene_med_props.py` | 盆栽（含春夏 `_ss`／秋冬 `_aw` 版本）、木箱、麵包籃、長棍麵包籃、包裹、長椅、路燈 |
+
+- 建築原點在底面中央、正面朝 −Y（three.js 裡朝 +Z）；咖啡店原點在正面邊緣中央。
+- 門、百葉窗、吊牌、風向標、觀星塔圓頂是可動零件；`movable.js` 負責開關門窗、擺動、轉動。
+- 建築裡名稱像 `bld_bakery_spot3` 的空物件是道具擺放點，用 `movable.js` 的 `spawnProps()` 放上道具。
+- 腳本開頭的 `DETAIL` 調整面數（遊戲用建議 0.7），`PROPS_SEPARATE = False` 會把道具直接做進建築。
