@@ -909,7 +909,7 @@ function drawBubble(n){
   const nm=DRINKS[n.order].name;g.font=`700 ${nm.length>3?36:46}px "Noto Sans TC",sans-serif`;
   const rqb=n.reqC&&!n.reqC.done&&n.order===n.reqC.d;
   g.fillText(nm,114,(n.likeKnown||rqb)?58:76);
-  if(rqb||n.likeKnown){g.font='700 28px "Noto Sans TC",sans-serif';g.fillStyle=rqb?'#c06d55':'#a0653e';g.fillText(rqb?'委託＋'+TOPS[n.reqC.top].name:'最愛＋'+TOPS[n.like].name,116,106);}
+  if(rqb||n.likeKnown){g.font='700 28px "Noto Sans TC",sans-serif';g.fillStyle=rqb?'#c06d55':'#a0653e';g.fillText(rqb?'委託＋'+TOPS[n.reqC.top].name:'最愛＋'+likeName(n),116,106);}
   n.bt.needsUpdate=true;}
 
 const P={g:new THREE.Group(),tray:new THREE.Group(),sh:blob(1.6),blinkT:2};scene.add(P.g);
@@ -921,8 +921,8 @@ const pos=new THREE.Vector3(0,0,-0.5);let vy=0,onGround=true,facing=Math.PI,squa
 
 /* 配料與喜好 */
 const TOPS={foam:{name:'奶泡',col:'#fbf4e6'},cinna:{name:'肉桂',col:'#a0653e'},mallow:{name:'棉花糖',col:'#f6c3d2'}};
-const LIKES={mori:['foam','「如果奶泡多到像一朵雲就好了…」'],pip:['cinna','「要是聞起來有一點香料味就更好了。」'],vega:['mallow','「夜空裡要是有一顆軟軟的粉紅星星…」'],juno:['season','「這個季節的顏色，要是喝得到就好了……」'],lulu:['mallow','「……軟軟的，像小夜燈的光……」'],pom:['cinna','「要是有一點香香的，跑起來更有力！」']};
-NPCS.forEach(n=>{n.state=['mori','pip','vega'].includes(n.id)?'resident':'hidden';n.like=LIKES[n.id][0];n.hintTxt=LIKES[n.id][1];n.likeKnown=false;n.hintHeard=false;n.say='';n.sayT=0;n.chatT=0;n.greeted=false;});
+const LIKES={mori:['foam','「如果奶泡多到像一朵雲就好了…」'],pip:['cinna','「要是聞起來有一點香料味就更好了。」'],vega:['mallow','「夜空裡要是有一顆軟軟的粉紅星星…」'],juno:['season','「綠綠的抹茶，配上這個季節的顏色……」','matcha'],lulu:['mallow','「……軟軟的，像小夜燈的光……」'],pom:['cinna','「要是有一點香香的，跑起來更有力！」']};
+NPCS.forEach(n=>{n.state=['mori','pip','vega'].includes(n.id)?'resident':'hidden';n.like=LIKES[n.id][0];n.hintTxt=LIKES[n.id][1];n.likeDrink=LIKES[n.id][2]||null;n.likeKnown=false;n.hintHeard=false;n.say='';n.sayT=0;n.chatT=0;n.greeted=false;});
 /* ---------- 雲泊鎮：台詞、季節、天氣、時鐘（內容來自世界觀文件） ---------- */
 const BIRTH={mori:17,pip:5,vega:28,juno:10,lulu:24,pom:13};
 const STORY_AT=[1,3,5,8,12];
@@ -975,11 +975,16 @@ function weatherFor(n){const w=baseWeather(n);return w==='sun'&&n>1&&baseWeather
 function setClock(){CLOCK.season=seasonOf(DAY.n);CLOCK.dayIn=(DAY.n-1)%7+1;CLOCK.doy=(DAY.n-1)%28+1;CLOCK.weather=weatherFor(DAY.n);
   const t=SEASONS[CLOCK.season].top;TOPS.season={name:t.name,col:t.col};
   tray.forEach(c=>{if(c.top==='season')c.top=null;});}
+// 客人最愛的名稱：有指定飲料的（Juno）會寫成「抹茶＋花瓣糖」
+function likeName(n){const t=TOPS[n.like]?TOPS[n.like].name:'當季配料';return n.likeDrink?`${DRINKS[n.likeDrink].name}＋${t}`:t;}
+// 這杯是不是客人的最愛
+function isLiked(n,cup){return cup.top===n.like&&(!n.likeDrink||cup.d===n.likeDrink);}
 function pick(a){return Array.isArray(a)?a[Math.floor(Math.random()*a.length)]:a;}
 function say(n,t,d=3.2){if(!t)return;n.say=t;n.sayT=d;n.bkey='';}
 function orderFor(n){
   if(n.reqC&&!n.reqC.done&&!NIGHT.on)return n.reqC.d;
   if(NIGHT.on)return n.id==='vega'?'moon':(Math.random()<0.6?'cocoa':'moon');
+  if(n.likeDrink&&Math.random()<0.5)return n.likeDrink;
   const w=CLOCK.weather;if((w==='rain'||w==='snow')&&Math.random()<0.5)return 'cocoa';
   return DK[Math.floor(Math.random()*DK.length)];}
 function newsFor(){
@@ -1196,7 +1201,7 @@ function openTops(){if(!tray.length){toast('托盤是空的，先沖飲料再來
 function renderTops(){
   $('topList').innerHTML=tray.map((c,i)=>`<div class="toprow"><span class="cup"><span class="dot" style="background:${DRINKS[c.d].band}"></span>${DRINKS[c.d].name}</span><div class="topbtns">`+
     [['','無'],...Object.entries(TOPS).map(([k,t])=>[k,t.name])].map(([k,nm])=>`<button type="button" data-cup="${i}" data-top="${k}" class="${(c.top||'')===k?'on':''}">${nm}</button>`).join('')+`</div></div>`).join('');
-  const known=NPCS.filter(n=>n.likeKnown||n.hintHeard).map(n=>n.likeKnown?`${n.name}：最愛${TOPS[n.like].name}`:`${n.name}：${n.hintTxt}`);
+  const known=NPCS.filter(n=>n.likeKnown||n.hintHeard).map(n=>n.likeKnown?`${n.name}：最愛${likeName(n)}`:`${n.name}：${n.hintTxt}`);
   $('topHints').innerHTML=known.length?known.map(t=>`<li>${t}</li>`).join(''):'<li>還不知道大家的喜好。送咖啡時多注意客人說的話。</li>';}
 function takeSnack(){if(!snackMax){toast('在小店買「點心櫃」就能拿點心');return;}if(snacks>=snackMax){toast('點心已經拿滿了');return;}
   snacks=snackMax;renderTray();toast(`拿了點心（${snacks}/${snackMax}）`);chime([659,880]);}
@@ -1208,13 +1213,13 @@ function deliver(n){
     if(NIGHT.on&&n.id==='mori'){say(n,pick(L.nightNear));return;}
     say(n,pick(NIGHT.on?L.nightNear:DAY.over?L.dusk:L.idle));n.joy=0.8;chime([659]);return;}
   const rq=n.reqC&&!n.reqC.done?n.reqC:null;
-  let i=rq?tray.findIndex(c=>c.d===rq.d&&c.top===rq.top&&c.d===n.order):-1;if(i<0)i=tray.findIndex(c=>c.d===n.order&&c.top===n.like);if(i<0)i=tray.findIndex(c=>c.d===n.order&&c.top==='season');if(i<0)i=tray.findIndex(c=>c.d===n.order);
+  let i=rq?tray.findIndex(c=>c.d===rq.d&&c.top===rq.top&&c.d===n.order):-1;if(i<0)i=tray.findIndex(c=>c.d===n.order&&isLiked(n,c));if(i<0)i=tray.findIndex(c=>c.d===n.order&&c.top==='season');if(i<0)i=tray.findIndex(c=>c.d===n.order);
   if(i<0){toast(`托盤上沒有${DRINKS[n.order].name}，先回咖啡機沖一杯`);return;}
   const cup=tray[i];tray.splice(i,1);trip++;
   let h=2;const parts=[];
   const tb=trip>=3?2:trip===2?1:0;if(tb){h+=tb;parts.push(`一趟第 ${trip} 杯 +${tb}`);}
-  const liked=cup.top===n.like,seasonal=cup.top==='season';
-  if(liked){h+=2;DAY.liked++;parts.push(`最愛的${TOPS[n.like].name} +2`);}
+  const liked=isLiked(n,cup),seasonal=cup.top==='season';
+  if(liked){h+=2;DAY.liked++;parts.push(`最愛的${likeName(n)} +2`);}
   if(seasonal){h+=1;parts.push(`季節配料 +1`);}
   let ate=false;if(snacks>0){snacks--;const sb=(CLOCK.dayIn===7&&CLOCK.season===2)?2:1;h+=sb;ate=true;parts.push(`點心 +${sb}`);}
   if(CLOCK.weather==='rainbow'&&!NIGHT.on){h+=1;parts.push('彩虹 +1');}
@@ -1224,11 +1229,12 @@ function deliver(n){
   hearts+=h;STATS.total+=h;DAY.earned+=h;$('hearts').textContent=hearts;if(!$('shop').classList.contains('hidden'))renderShop();
   n.served++;n.order=null;n.cool=7+Math.random()*8;n.joy=1.6;DAY.done++;if(!NIGHT.on)STATS.dayServed++;
   oneShot(n,'happy');oneShot(P,'happy');
-  let line=seasonal?SEASONS[CLOCK.season].fav[n.id]:liked?pick(L.liked):ate?pick(L.snack):pick(NIGHT.on&&L.nightDeliver?L.nightDeliver:L.deliver);
+  let line=liked?pick(L.liked):seasonal&&SEASONS[CLOCK.season].fav[n.id]?SEASONS[CLOCK.season].fav[n.id]:liked?pick(L.liked):ate?pick(L.snack):pick(NIGHT.on&&L.nightDeliver?L.nightDeliver:L.deliver);
+  if(!line)line=pick(L.deliver);
   if(!liked&&cup.top&&!seasonal)line=`${TOPS[cup.top].name}也不錯。`;
   say(n,line,3.4);
   toast(`${n.name} 收到了！ +${h} ♥`+(parts.length?'（'+parts.join('、')+'）':''));
-  if(liked&&!n.likeKnown){n.likeKnown=true;toast(`${n.name} 眼睛發亮了！原來最愛${TOPS[n.like].name}`);renderBook();}
+  if(liked&&!n.likeKnown){n.likeKnown=true;toast(`${n.name} 眼睛發亮了！原來最愛${likeName(n)}`);renderBook();}
   else if(!liked&&!cup.top&&!n.likeKnown&&(!n.hintHeard||Math.random()<0.4)){n.hintHeard=true;n.sayNext=n.hintTxt.replace(/[「」]/g,'');toast(`${n.name} 好像喜歡什麼配料……記在咖啡簿裡了`);}
   const k=STORY_AT.indexOf(n.served);
   if(k>=0){DAY.pages++;toast(`咖啡簿新增一頁：${n.name}`);renderBook();}
@@ -1242,7 +1248,7 @@ function renderBook(){
   let total=0;
   $('bookList').innerHTML=NPCS.filter(n=>n.state==='resident').map(n=>{const items=n.story.map((s,i)=>{const need=STORY_AT[i];const ok=n.served>=need;if(ok)total++;
     return ok?`<li>${s}</li>`:`<li class="lock">送到第 ${need} 杯解鎖</li>`;}).join('');
-    const like=n.likeKnown?`最愛：${TOPS[n.like].name}`:n.hintHeard?`喜好線索：${n.hintTxt}`:'喜好：？？？';
+    const like=n.likeKnown?`最愛：${likeName(n)}`:n.hintHeard?`喜好線索：${n.hintTxt}`:'喜好：？？？';
     const bd=BIRTH[n.id];return `<div class="who"><b>${n.name}</b><small>已送 ${n.served} 杯 · 生日：${SEASONS[Math.floor((bd-1)/7)].name}季第 ${(bd-1)%7+1} 天</small><div class="like">${like}</div><ul>${items}</ul></div>`;}).join('');
   $('bookN').textContent=total+'/'+(residents().length*STORY_AT.length);}
 
