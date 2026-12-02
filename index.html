@@ -157,7 +157,7 @@ body.touch #jumpBtn{display:inline-flex}
     <dt class="kb"><kbd>Shift</kbd> 按住</dt><dd class="kb">變透明穿牆，會消耗靈力</dd>
     <dt class="kb"><kbd>J</kbd></dt><dd class="kb">咖啡簿（含客人喜好）</dd>
     <dt class="kb"><kbd>B</kbd></dt><dd class="kb">小店：用愛心升級</dd>
-    <dt class="kb">載入模型</dt><dd class="kb">選取 Blender 匯出的 char_player、char_mori、char_pip、char_vega 的 .glb 檔，換成精緻模型</dd>
+    <dt class="kb">載入模型</dt><dd class="kb">選取 Blender 匯出的 char_player、char_mori、char_pip、char_vega、char_juno、char_lulu、char_pom 的 .glb 檔，換成精緻模型</dd>
     <dt>點擊</dt><dd>走過去；點客人或咖啡機會自動互動</dd>
     <dt class="tc">搖桿</dt><dd class="tc">按住螢幕左半邊拖曳就能移動，越往外推走越快</dd>
     <dt class="tc">穿牆</dt><dd class="tc">點「穿牆」開始，再點一次停止；靈力用完會自動停</dd>
@@ -1585,7 +1585,11 @@ const CHAR_INFO={
   char_player:{who:'player',hz:1.18,r:0.62,clips:{idle:'Idle',move:'Float',happy:'Happy',wave:'Wave'}},
   char_mori:{who:'mori',hz:1.16,r:0.62,clips:{idle:'Mori_Idle',happy:'Mori_Happy',wave:'Mori_Wave',thanks:'Mori_Nod'}},
   char_pip:{who:'pip',hz:1.16,r:0.60,clips:{idle:'Pip_Idle',happy:'Pip_Happy',wave:'Pip_Wave',busy:'Pip_Knead'}},
-  char_vega:{who:'vega',hz:1.10,r:0.63,clips:{idle:'Vega_Idle',happy:'Vega_Happy',wave:'Vega_Wave',busy:'Vega_Look'}}};
+  char_vega:{who:'vega',hz:1.10,r:0.63,clips:{idle:'Vega_Idle',happy:'Vega_Happy',wave:'Vega_Wave',busy:'Vega_Look'}},
+  // 後來加入的三位居民（頭中心＝head 骨頭高度＋0.12，半徑由模型量出）
+  char_juno:{who:'juno',hz:1.16,r:0.61,clips:{idle:'Juno_Idle',happy:'Juno_Happy',wave:'Juno_Wave',busy:'Juno_Paint'}},
+  char_lulu:{who:'lulu',hz:1.04,r:0.56,clips:{idle:'Lulu_Idle',happy:'Lulu_Happy',wave:'Lulu_Wave',busy:'Lulu_Peek'}},
+  char_pom:{who:'pom',hz:1.14,r:0.60,clips:{idle:'Pom_Idle',happy:'Pom_Happy',wave:'Pom_Wave',busy:'Pom_Hurry'}}};
 const ONE_SHOT=['happy','wave','thanks'];
 let GLTFLoaderC=null;
 function modelKey(fileName){
@@ -1594,6 +1598,9 @@ function modelKey(fileName){
   if(n.includes('mori'))return 'char_mori';
   if(n.includes('pip'))return 'char_pip';
   if(n.includes('vega')||n.includes('null'))return 'char_vega';
+  if(n.includes('juno'))return 'char_juno';
+  if(n.includes('lulu'))return 'char_lulu';
+  if(n.includes('pom'))return 'char_pom';
   return null;}
 async function loadGLB(key,buf){
   if(!GLTFLoaderC)GLTFLoaderC=(await import('three/addons/loaders/GLTFLoader.js')).GLTFLoader;
@@ -1647,7 +1654,7 @@ $('modelFile').addEventListener('change',async e=>{
     catch(err){console.error(err);bad.push(f.name);}}
   e.target.value='';
   if(ok.length)toast('已換成精緻模型：'+ok.join('、'));
-  if(bad.length)toast('沒辦法載入：'+bad.join('、')+'（檔名要包含 player、mori、pip 或 vega）');});
+  if(bad.length)toast('沒辦法載入：'+bad.join('、')+'（檔名要包含 player、mori、pip、vega、juno、lulu 或 pom）');});
 // 啟動時自動載入：先找專案的 models/ 資料夾，找不到的角色再用瀏覽器裡記住的檔案
 (async()=>{
   let saved={};try{saved=await modelDB.all();}catch(err){}

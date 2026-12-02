@@ -23,12 +23,17 @@
 | Mori（噴泉邊的爺爺，戴帽子） | mori | char_mori.glb | Mori_Idle, Mori_Happy, Mori_Wave, Mori_Nod | 1.16 / 0.62 |
 | Pip（麵包店學徒） | pip | char_pip.glb | Pip_Idle, Pip_Happy, Pip_Wave, Pip_Knead | 1.16 / 0.60 |
 | Vega（高台上的觀星幽靈，原名 Null） | vega | char_vega.glb | Vega_Idle, Vega_Happy, Vega_Wave, Vega_Look | 1.10 / 0.63 |
+| Juno（畫家） | juno | char_juno.glb | Juno_Idle, Juno_Happy, Juno_Wave, Juno_Paint | 1.16 / 0.61 |
+| Lulu（怕生的小幽靈） | lulu | char_lulu.glb | Lulu_Idle, Lulu_Happy, Lulu_Wave, Lulu_Peek | 1.04 / 0.56 |
+| Pom（郵差） | pom | char_pom.glb | Pom_Idle, Pom_Happy, Pom_Wave, Pom_Hurry | 1.14 / 0.60 |
 
 - 單位公尺；Blender 正面 −Y，匯出後遊戲正面 +Z；原點在裙擺最低點中央；遊戲裡把模型抬高 0.32 m 讓它飄著。
 - 骨頭：root、body、head、skirt、arm.L、arm.R。
 - 模型臉部是空白的：表情（開心、眨眼、臉紅）由遊戲畫在一片貼圖上，掛在 head 骨頭前方。若改了 Blender 腳本的頭高或頭半徑，要同步改 `CHAR_INFO`。
 - 顏色與烘焙陰影存在頂點顏色（COLOR_0），Vega 帽尖星星有發光材質。
 - 每個角色要在各自的 .blend 檔匯出，否則 glTF 匯出器可能把別的角色的動作一起帶進去。
+- 頭中心高度＝模型 head 骨頭高度＋0.12（七個角色都一樣）。Juno、Lulu、Pom 沒有 Blender 腳本，數值是從 GLB 量出來的。
+- 目前 models/ 裡的角色 GLB 都夾帶了別的角色的動作（例如 char_pom 有 28 個動作），遊戲只挑自己名字的動作用，不影響運作，只是檔案比較大。
 
 ## 程式結構重點（index.html 的 module 內）
 - 場景建置 → 角色（`ghostRig`、`makeNPC`、`NPCS`）→ 托盤／小店（`SHOP`、`UP`）→ 一天（`DAY`、`newDay`、`showDaySummary`）→ 互動（`brew`、`deliver`、配料台、點心）→ 導航（目標箭頭、地面箭頭、小地圖）→ GLB 載入 → 主迴圈 `step()`。

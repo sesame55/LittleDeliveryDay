@@ -6,6 +6,9 @@
 - char_mori.glb
 - char_pip.glb
 - char_vega.glb
+- char_juno.glb
+- char_lulu.glb
+- char_pom.glb
 
 缺少的角色會用程式畫的暫代造型。
 
