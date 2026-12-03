@@ -9,7 +9,10 @@
 沒有計時：每天 8 張訂單，送完打烊看小結。還有穿牆（靈力）、愛心小店、收集物與裝飾、咖啡簿（客人故事與喜好）。
 
 ## 檔案
-- `index.html`：整個遊戲（HTML＋CSS＋一個 ES module）。Three.js r170 透過 importmap 從 cdn.jsdelivr.net 載入，沒有建置步驟。
+- `index.html`：遊戲的畫面結構與主程式（一個 ES module）。Three.js r170 透過 importmap 從 cdn.jsdelivr.net 載入，沒有建置步驟。
+- `data.js`：文字與設定資料（飲料、配料、客人最愛、故事 `STORIES`、生日、台詞 `LINES`、季節與節日 `SEASONS`、天氣、收集物名稱、新居民入住與信件）。只放純資料，不依賴程式；index.html 用 `import {…} from './data.js'` 取用。改台詞、故事優先改這裡。
+- `style.css`：畫面樣式（按鈕、面板、小地圖、桌機與手機版面）。
+- `movable.js`：建築模型上會動的部分（門窗、吊牌、風向標）與擺放點盆栽。
 - `models/`：Blender 匯出的 GLB，啟動時用 fetch 自動載入（見 `CHAR_INFO`、`loadGLB`、`attachGLB`）。
 - `blender/`：四個角色的 Blender 建模腳本（建模＋綁骨＋動作＋匯出 GLB），直接在 Blender Scripting 分頁執行。
 
@@ -41,6 +44,8 @@
 - 建築與道具模型（「建築與道具模型」區塊，`swapBuilding`）：啟動時從 models/ 載入 `bld_*.glb` 與道具 GLB，載到就把程式畫的建築（`BLD`、`cafeShell`、`CRATES`、`BENCH`、`LAMP_G`）拿掉換成模型；缺檔就保留原樣。門窗、吊牌、風向標、觀星塔圓頂交給 `movable.js`（`Parts`），擺放點的盆栽依季節換 `_ss`（春夏）／`_aw`（秋冬）。
 - 咖啡店模型放在 (0,0,−3)：一樓只換外殼，櫃台、咖啡機等店內擺設仍是程式畫的；後牆擺設（`cafeWallL/R`）往中間挪，避開模型後牆的窗。玩家進店時二樓整個淡出（`min:0`），一樓正面牆用 `splitFront` 切出來淡到 0.12。淡出設定在 `FADERS` 每項的 `zone`（額外觸發範圍）與 `min`（最低透明度）。
 - 地圖放大（`MS=1.2`，「地形與碰撞」區塊）：程式裡的座標都還是放大前的數字，擺放時經過 `M(x,z)`／`MP(list)` 換算；咖啡店整組不動。房子、高台＋樓梯、池塘、果園、花田、風車、觀景台用 `rigid(錨點x,錨點z,()=>{…})` 整塊移到「錨點 × MS」（塊內相對位置不變，碰撞、炊煙、淡出範圍一起移），其範圍列在 `RIGID`。樹、路燈、客人位置與路線、收集點、事件點、小地圖都經過 `M`；路面整片放大，`onPath` 用放大前的座標判斷。新增擺放東西時照放大前的座標寫，再套 `M` 或 `rigid`。
+- 每日委託（`genReqs`）：每天從當天可能出現的委託抽 2～3 個，用 `rand01(天數…)` 決定，同一天重開結果一樣。說法、數量、要的東西會依季節（`CLOCK.season`）與天氣（`CLOCK.weather`）變化；撿拾點在 `FETCH_SPOTS`（樹下的橡實／紅葉／松果由 `TREES` 算出），外觀在 `specialMesh`。
+- 天色（`ENVK`、`updateEnv`）：`envT` 跟著送貨進度（送了幾杯／今天總杯數）從 0 清晨走到 1 黃昏，夜間營業是 2。太陽位置在主迴圈依 `envT` 由東移到西；黃昏（`dusk`）時路燈與窗戶先亮一點；晴天清晨有薄霧。沒有真實時間的計時。
 - 存檔：localStorage `dl-save`（愛心、升級、收集物、天數、客人進度）；IndexedDB `dl-models`（手動載入過的 GLB）。
 
 ## 已知尚未驗證
