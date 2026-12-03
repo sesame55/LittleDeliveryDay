@@ -13,6 +13,7 @@
 - `data.js`：文字與設定資料（飲料、配料、客人最愛、故事 `STORIES`、生日、台詞 `LINES`、季節與節日 `SEASONS`、天氣、收集物名稱、新居民入住與信件）。只放純資料，不依賴程式；index.html 用 `import {…} from './data.js'` 取用。改台詞、故事優先改這裡。
 - `style.css`：畫面樣式（按鈕、面板、小地圖、桌機與手機版面）。
 - `movable.js`：建築模型上會動的部分（門窗、吊牌、風向標）與擺放點盆栽。
+- `compress-models.bat`／`tools/compress-models.mjs`：壓縮 models/ 的 GLB（meshopt＋量化，約縮成 1/5）。從 Blender 匯出新檔後雙擊 bat 即可，已壓縮的會跳過。它也會把 COLOR_1 的真正顏色搬回 COLOR_0、角色只留自己的動作、保留空的擺放點節點，並讓門窗等會轉動零件的轉軸留在原處（量化位移放到 `<名稱>_mesh` 子節點）。遊戲用 `gltfLoader()` 讀取（含 MeshoptDecoder），未壓縮的檔案也能讀。
 - `models/`：Blender 匯出的 GLB，啟動時用 fetch 自動載入（見 `CHAR_INFO`、`loadGLB`、`attachGLB`）。
 - `blender/`：四個角色的 Blender 建模腳本（建模＋綁骨＋動作＋匯出 GLB），直接在 Blender Scripting 分頁執行。
 
@@ -36,7 +37,7 @@
 - 顏色與烘焙陰影存在頂點顏色（COLOR_0）。若匯出時多了一層空白顏色屬性（COLOR_0 全白、顏色跑到 COLOR_1），遊戲的 `fixVertexColors` 會自動改用 COLOR_1；根本解法是在 Blender 刪掉多的那層 Color Attribute 再匯出，Vega 帽尖星星有發光材質。
 - 每個角色要在各自的 .blend 檔匯出，否則 glTF 匯出器可能把別的角色的動作一起帶進去。
 - 頭中心高度＝模型 head 骨頭高度＋0.12（七個角色都一樣）。Juno、Lulu、Pom 沒有 Blender 腳本，數值是從 GLB 量出來的。
-- 目前 models/ 裡的角色 GLB 都夾帶了別的角色的動作（例如 char_pom 有 28 個動作），遊戲只挑自己名字的動作用，不影響運作，只是檔案比較大。
+- Blender 匯出的角色 GLB 常夾帶別的角色的動作；壓縮工具會只留自己的動作。
 
 ## 程式結構重點（index.html 的 module 內）
 - 場景建置 → 角色（`ghostRig`、`makeNPC`、`NPCS`）→ 托盤／小店（`SHOP`、`UP`）→ 一天（`DAY`、`newDay`、`showDaySummary`）→ 互動（`brew`、`deliver`、配料台、點心）→ 導航（目標箭頭、地面箭頭、小地圖）→ GLB 載入 → 主迴圈 `step()`。
@@ -49,8 +50,7 @@
 - 存檔：localStorage `dl-save`（愛心、升級、收集物、天數、客人進度）；IndexedDB `dl-models`（手動載入過的 GLB）。
 
 ## 已知尚未驗證
-- 建築與道具 GLB 合計約 190 萬個三角形、80 MB，桌機顯示卡沒問題，手機或內顯可能會卡；必要時把 Blender 腳本的 `DETAIL` 調低重新匯出。
-- 麵包店的炊煙仍從原本程式畫的煙囪位置冒出，和模型的煙囪位置可能對不齊。
+- 建築與道具 GLB 合計約 190 萬個三角形；壓縮後檔案約 20 MB，下載快了，但畫面負擔（三角形數）沒變，手機或內顯可能會卡；必要時把 Blender 腳本的 `DETAIL` 調低重新匯出。
 - Blender 腳本只做過語法與網格封閉檢查，尚未在 Blender 實際執行過全部角色。
 - GLB 載入後表情貼片與托盤位置是依參數推算，可能需要微調。
 

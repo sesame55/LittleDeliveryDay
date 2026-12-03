@@ -1,0 +1,12 @@
+{
+  "name": "littledeliveryday-tools",
+  "private": true,
+  "type": "module",
+  "description": "壓縮 models/ 裡的 GLB（給 compress-models.bat 用）",
+  "dependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "meshoptimizer": "^1.3.0"
+  }
+}

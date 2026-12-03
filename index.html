@@ -159,6 +159,8 @@ function buildComposer(){
   gtao=new PP.GTAOPass(scene,camera,stage.clientWidth,stage.clientHeight);
   gtao.updateGtaoMaterial({radius:0.9,distanceExponent:1.2,thickness:1.5,scale:1.1,samples:12});
   gtao.blendIntensity=0.9;
+  // 炊煙、燈塔光暈這類貼圖（Sprite）不參與陰影計算，不然會被算成一塊深色方塊
+  if(gtao.overrideVisibility){const ov=gtao.overrideVisibility.bind(gtao);gtao.overrideVisibility=function(){ov();this.scene.traverse(o=>{if(o.isSprite)o.visible=false;});};}
   composer.addPass(gtao);composer.addPass(new PP.OutputPass());}
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;
   renderer.setPixelRatio(Math.min(devicePixelRatio,hq?1.5:2));renderer.setSize(w,h);
@@ -1087,7 +1089,7 @@ function deliver(n){
   const L=LINES[n.id];
   if(!n.order){
     if(NIGHT.on&&n.id==='mori'){say(n,pick(L.nightNear));return;}
-    say(n,pick(NIGHT.on?L.nightNear:DAY.over?L.dusk:L.idle));n.joy=0.8;chime([659]);return;}
+    say(n,pick(NIGHT.on?L.nightNear:(DAY.over||envT>0.8)&&L.dusk?L.dusk:L.idle));n.joy=0.8;chime([659]);return;}
   const rq=n.reqC&&!n.reqC.done?n.reqC:null;
   let i=rq?tray.findIndex(c=>c.d===rq.d&&c.top===rq.top&&c.d===n.order):-1;if(i<0)i=tray.findIndex(c=>c.d===n.order&&isLiked(n,c));if(i<0)i=tray.findIndex(c=>c.d===n.order&&c.top==='season');if(i<0)i=tray.findIndex(c=>c.d===n.order);
   if(i<0){toast(`托盤上沒有${DRINKS[n.order].name}，先回咖啡機沖一杯`);return;}
@@ -1512,6 +1514,11 @@ const CHAR_INFO={
   char_pom:{who:'pom',hz:1.14,r:0.60,clips:{idle:'Pom_Idle',happy:'Pom_Happy',wave:'Pom_Wave',busy:'Pom_Hurry'}}};
 const ONE_SHOT=['happy','wave','thanks'];
 let GLTFLoaderC=null;
+// 讀 GLB 的工具：models/ 裡的檔案用 meshopt 壓縮過（見 tools/compress-models.mjs），要配解壓縮器
+async function gltfLoader(){
+  if(!GLTFLoaderC){const [g,m]=await Promise.all([import('three/addons/loaders/GLTFLoader.js'),import('three/addons/libs/meshopt_decoder.module.js')]);
+    await m.MeshoptDecoder.ready;GLTFLoaderC=g.GLTFLoader;GLTFLoaderC.meshopt=m.MeshoptDecoder;}
+  return new GLTFLoaderC().setMeshoptDecoder(GLTFLoaderC.meshopt);}
 function modelKey(fileName){
   const n=fileName.toLowerCase();
   if(n.includes('player'))return 'char_player';
@@ -1523,8 +1530,8 @@ function modelKey(fileName){
   if(n.includes('pom'))return 'char_pom';
   return null;}
 async function loadGLB(key,buf){
-  if(!GLTFLoaderC)GLTFLoaderC=(await import('three/addons/loaders/GLTFLoader.js')).GLTFLoader;
-  const gltf=await new Promise((res,rej)=>new GLTFLoaderC().parse(buf,'',res,rej));fixVertexColors(gltf.scene);
+  const ld=await gltfLoader();
+  const gltf=await new Promise((res,rej)=>ld.parse(buf,'',res,rej));fixVertexColors(gltf.scene);
   const info=CHAR_INFO[key];
   const o=info.who==='player'?P:NPCS.find(n=>n.id===info.who);
   attachGLB(o,gltf,info);}
@@ -1595,10 +1602,10 @@ const PROP_FILES=['pot_flower_ss','pot_flower_aw','pot_lavender_ss','pot_lavende
   'pot_lemon','pot_olive','pot_shrub','basket_bread','basket_baguette','crate','crate_bread','parcels','bench','lantern_post'];
 function seasonKey(){return CLOCK.season>=2?'aw':'ss';}   // 春夏 ss、秋冬 aw
 async function fetchGLTF(name){
-  if(!GLTFLoaderC)GLTFLoaderC=(await import('three/addons/loaders/GLTFLoader.js')).GLTFLoader;
+  const ld=await gltfLoader();
   const r=await fetch(`models/${name}.glb`,{cache:'no-cache'});if(!r.ok)return null;   // no-cache：每次跟伺服器確認，換了模型檔重整就看得到
   const buf=await r.arrayBuffer();
-  return new Promise((res,rej)=>new GLTFLoaderC().parse(buf,'',res,rej)).then(g=>{fixVertexColors(g.scene);return g;});}
+  return new Promise((res,rej)=>ld.parse(buf,'',res,rej)).then(g=>{fixVertexColors(g.scene);return g;});}
 // Blender 匯出時若多了一層空白的顏色屬性，GLB 會有 COLOR_0（全白）和 COLOR_1（真正的顏色）；
 // 遊戲只讀 COLOR_0，所以整棟變白。遇到這種情況改用 COLOR_1。
 function fixVertexColors(root){root.traverse(o=>{const g=o.isMesh&&o.geometry;if(!g||!g.attributes.color_1)return;
@@ -1684,7 +1691,8 @@ const inCafe=v=>Math.abs(v.x)<5.4&&v.z<-2.7&&v.z>-10.4;   // 玩家在咖啡店�
     // 二樓好幾層牆疊在一起，半透明還是會擋住，所以進店時整個淡到看不見（min:0）
     ['bld_cafe_upper',null,{pos:[0,0,-3],ry:0,noPick:true,zone:inCafe,min:0,
       before:r=>sign(['小小儀式咖啡'],640,196,'#f4ecdc','#4b3d30',96,1.46,0.44,0,4.47,0.1,0,r)}],
-    ['bld_bakery',BLD.bakery,{},()=>{CRATES.g.removeFromParent();CRATES.col.h=-1;}],  // 模型門口自己有一箱麵包
+    ['bld_bakery',BLD.bakery,{},r=>{CRATES.g.removeFromParent();CRATES.col.h=-1;
+      const c=r.localToWorld(new THREE.Vector3(1.5,5.75,-1.5));SMOKE.forEach(s=>s.o.copy(c));}],   // 炊煙改從模型的煙囪冒出  // 模型門口自己有一箱麵包
     ['bld_mori_house',BLD.mori],
     ['bld_juno_studio',BLD.juno],
     ['bld_lulu_house',BLD.lulu],
@@ -1789,7 +1797,7 @@ function step(){
     {const dN=Math.hypot(pos.x-n.pos[0],pos.z-n.pos[2]);n.chatT-=dt;
      if(dN<5&&!n.say&&n.chatT<=0&&Math.abs(pos.y-n.pos[1])<1.6){const L=LINES[n.id];let t='';
        if(!n.greeted){n.greeted=true;t=(!NIGHT.on&&CLOCK.doy===BIRTH[n.id])?L.birthday:pick(NIGHT.on?L.nightNear:L.greet);}
-       else if(!n.order)t=pick(NIGHT.on?L.nightNear:(DAY.over?L.dusk:L.idle));
+       else if(!n.order)t=pick(NIGHT.on?L.nightNear:((DAY.over||envT>0.8)&&L.dusk?L.dusk:L.idle));
        if(t){say(n,t);n.chatT=9+Math.random()*6;}}}
     drawFace(n.face,n.joy>0?'love':'happy',(NIGHT.on&&n.id==='mori')||n.blinkT<0);
     if(n.glb){
