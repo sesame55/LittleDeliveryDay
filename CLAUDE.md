@@ -13,7 +13,7 @@
 - `data.js`：文字與設定資料（飲料、配料、客人最愛、故事 `STORIES`、生日、台詞 `LINES`、季節與節日 `SEASONS`、天氣、收集物名稱、新居民入住與信件）。只放純資料，不依賴程式；index.html 用 `import {…} from './data.js'` 取用。改台詞、故事優先改這裡。
 - `style.css`：畫面樣式（按鈕、面板、小地圖、桌機與手機版面）。
 - `movable.js`：建築模型上會動的部分（門窗、吊牌、風向標）與擺放點盆栽。
-- `compress-models.bat`／`tools/compress-models.mjs`：壓縮 models/ 的 GLB（meshopt＋量化，約縮成 1/5）。從 Blender 匯出新檔後雙擊 bat 即可，已壓縮的會跳過。它也會把 COLOR_1 的真正顏色搬回 COLOR_0、角色只留自己的動作、保留空的擺放點節點，並讓門窗等會轉動零件的轉軸留在原處（量化位移放到 `<名稱>_mesh` 子節點）。遊戲用 `gltfLoader()` 讀取（含 MeshoptDecoder），未壓縮的檔案也能讀。
+- `compress-models.bat`／`tools/compress-models.mjs`：壓縮 models/ 的 GLB（meshopt＋量化，約縮成 1/5）。面數太多又看不出細節的模型會先減面（`SIMPLIFY`：花田 `field_patch_` 與燈塔保留 2 成三角形），減過的會記在檔案裡不再重複。從 Blender 匯出新檔後雙擊 bat 即可，已壓縮的會跳過。它也會把 COLOR_1 的真正顏色搬回 COLOR_0、角色只留自己的動作、保留空的擺放點節點，並讓門窗等會轉動零件的轉軸留在原處（量化位移放到 `<名稱>_mesh` 子節點）。遊戲用 `gltfLoader()` 讀取（含 MeshoptDecoder），未壓縮的檔案也能讀。
 - `models/`：Blender 匯出的 GLB，啟動時用 fetch 自動載入（見 `CHAR_INFO`、`loadGLB`、`attachGLB`）。
 - `blender/`：四個角色的 Blender 建模腳本（建模＋綁骨＋動作＋匯出 GLB），直接在 Blender Scripting 分頁執行。
 
@@ -42,13 +42,17 @@
 ## 程式結構重點（index.html 的 module 內）
 - 場景建置 → 角色（`ghostRig`、`makeNPC`、`NPCS`）→ 托盤／小店（`SHOP`、`UP`）→ 一天（`DAY`、`newDay`、`showDaySummary`）→ 互動（`brew`、`deliver`、配料台、點心）→ 導航（目標箭頭、地面箭頭、小地圖）→ GLB 載入 → 主迴圈 `step()`。
 - 文字泡泡、標籤、愛心等 Sprite 放在 `overlay` 場景，在主場景（含 GTAO）畫完後才疊上，避免黑框。
-- 建築與道具模型（「建築與道具模型」區塊，`swapBuilding`）：啟動時從 models/ 載入 `bld_*.glb` 與道具 GLB，載到就把程式畫的建築（`BLD`、`cafeShell`、`CRATES`、`BENCH`、`LAMP_G`）拿掉換成模型；缺檔就保留原樣。門窗、吊牌、風向標、觀星塔圓頂交給 `movable.js`（`Parts`），擺放點的盆栽依季節換 `_ss`（春夏）／`_aw`（秋冬）。
+- 建築與道具模型（「建築與道具模型」區塊，`swapBuilding`）：啟動時從 models/ 載入 `bld_*.glb` 與道具 GLB，載到就把程式畫的建築（`BLD`、`cafeShell`、`CRATES`、`BENCH`、`LAMP_G`）拿掉換成模型；缺檔就保留原樣。門窗、吊牌、風向標、觀星台的齒輪與望遠鏡（望遠鏡和舊版的圓頂只在晚上轉）交給 `movable.js`（`Parts`），擺放點的盆栽依季節換 `_ss`（春夏）／`_aw`（秋冬）。
+- 咖啡店擺設（`swapCafeInside`）：`cafe_*.glb`（櫃台、咖啡機、磨豆機、配料台、甜點櫃、桌椅、層架、黑板、壁燈、門口立牌、開店牌）載到就把 `CI` 裡對應的程式畫版本藏起來；地板高 0.15、櫃台檯面高約 1.31。咖啡機模型掛在 `machine` 群組下（點擊照舊），提示燈 `beacon` 移到機器頂上。開店牌模型的板子改掛在自己做的轉軸（`OPEN_SIGN.board`）上，照舊繞 y 軸轉半圈，正反面貼「準備中／營業中」。
+- 小東西模型（`swapSmall`，道具載完後執行）：托盤 `prop_tray`（程式畫的托盤記在 `P.trayBase`）、杯子 `cup_<飲料id>`（月光牛奶沒有模型，照舊畫）、配料 `TOP_GLB`（季節配料照舊畫一顆）；收集物 `ITEM_GLB`、委託物與事件失物 `SPECIAL_GLB` 由 `itemMesh`／`specialMesh` 先找模型（`glbItem`），模型載好前已放在地上的用 `reskinItems` 換掉；裝飾：燈串 `deco_string_lights` 依 `LIGHT_RUNS` 每段拉長轉向、星光石燈 `deco_star_lamp`、落葉花環 `deco_leaf_wreath`（改掛在門左邊 x=−1.6 的柱子上，原位置被藤蔓擋住）、羽毛風鈴 `deco_feather_chime`（整串搖）。手上帶著的事件失物、要送的信（`event_letter`）、點心（`snack_croissant`，最多畫 2 個）浮在托盤上方（`CARRY_G`、`updateCarry`）。
+- 外圈地標（`swapLandmarks`）：觀景台（`deck_boardwalk`＋`deck_lantern`、`deck_telescope`、長椅，放進 `DECK.g`，沿 +x 伸出）、燈塔（`landmark_lighthouse`，放進 `LH.g`，群組放大 1.35 倍，雲海和光暈留用程式畫的）、風車（`landmark_windmill`，葉片由 movable.js 轉）、池塘（`landmark_pond`，水面在 0，抬高 0.05 m 避免被地面蓋住）、花田（`field_patch_*` 每排 4 塊，共 6 排，見 `FIELD.rows`）、果園的 `crate_lemon` 與路牌 `sign_post`（字由 `signPost` 貼在板子正反面）、果園旁的小市集（`market_stall`＋木桶、麻袋）。程式畫的版本分組放在 `DECK.base/lamps/scope`、`LH.body`、`FIELD.g`、`POND.g`、`ORCH.crate/sign`，載到模型才拿掉。
 - 咖啡店模型放在 (0,0,−3)：一樓只換外殼，櫃台、咖啡機等店內擺設仍是程式畫的；後牆擺設（`cafeWallL/R`）往中間挪，避開模型後牆的窗。玩家進店時二樓整個淡出（`min:0`），一樓正面牆用 `splitFront` 切出來淡到 0.12。淡出設定在 `FADERS` 每項的 `zone`（額外觸發範圍）與 `min`（最低透明度）。
 - 地圖放大（`MS=1.2`，「地形與碰撞」區塊）：程式裡的座標都還是放大前的數字，擺放時經過 `M(x,z)`／`MP(list)` 換算；咖啡店整組不動。房子、高台＋樓梯、池塘、果園、花田、風車、觀景台用 `rigid(錨點x,錨點z,()=>{…})` 整塊移到「錨點 × MS」（塊內相對位置不變，碰撞、炊煙、淡出範圍一起移），其範圍列在 `RIGID`。樹、路燈、客人位置與路線、收集點、事件點、小地圖都經過 `M`；路面整片放大，`onPath` 用放大前的座標判斷。新增擺放東西時照放大前的座標寫，再套 `M` 或 `rigid`。
 - 每日委託（`genReqs`）：每天從當天可能出現的委託抽 2～3 個，用 `rand01(天數…)` 決定，同一天重開結果一樣。說法、數量、要的東西會依季節（`CLOCK.season`）與天氣（`CLOCK.weather`）變化；撿拾點在 `FETCH_SPOTS`（樹下的橡實／紅葉／松果由 `TREES` 算出），外觀在 `specialMesh`。
 - 委託小故事、特別委託、客人閒聊：完成某位客人的委託會累計 `n.reqN`（存檔欄位 `r`），到 `REQ_STORY_AT` 次數就在咖啡簿解鎖 `REQ_STORIES` 的一頁（`reqCredit`）。每季第 4 天加一個 ★ 特別委託（`SPECIALS`，type `multi`，要兩種東西，獎勵 15）。兩位客人在路上相距 2.6 m 內、玩家不在旁邊時會停下來聊兩句（`npcChat`，台詞 `PAIR_TALK`，key 是兩個 id 依字母排序用 `+` 連接）。
 - 天色（`ENVK`、`updateEnv`）：`envT` 跟著送貨進度（送了幾杯／今天總杯數）從 0 清晨走到 1 黃昏，夜間營業是 2。太陽位置在主迴圈依 `envT` 由東移到西；黃昏（`dusk`）時路燈與窗戶先亮一點；晴天清晨有薄霧。沒有真實時間的計時。
-- 存檔：localStorage `dl-save`（愛心、升級、收集物、天數、客人進度）；IndexedDB `dl-models`（手動載入過的 GLB）。
+- 存檔：localStorage `dl-save`（v5：愛心、升級、收集物、天數、客人進度，加上 `cur`＝今天進行到一半的狀態：訂單、托盤、委託進度、地上的東西、夜間營業、是否已打烊，由 `snapDay`／`restoreDay` 處理；每 5 秒與關頁時自動存。舊存檔沒有 `cur` 就重新開始那一天）；IndexedDB `dl-models`（手動載入過的 GLB）。
+- 打烊小結（`showDaySummary`）：燈串獎勵只在第一次顯示時發（`DAY.closed`、`DAY.bonus`）；在選夜間營業或下一天之前，其他面板都關掉時會自動回到畫面上。
 
 ## 已知尚未驗證
 - 建築與道具 GLB 合計約 190 萬個三角形；壓縮後檔案約 20 MB，下載快了，但畫面負擔（三角形數）沒變，手機或內顯可能會卡；必要時把 Blender 腳本的 `DETAIL` 調低重新匯出。

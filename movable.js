@@ -1,7 +1,7 @@
 // 建築的可動零件 + 道具擺放 —— 配合 Blender 腳本 scene_med_*.py 匯出的 GLB 使用
 //
 // 【可動零件】建築底下的子物件，原點在轉軸上，userData：
-//   move  : 'door' | 'shutter' | 'sign' | 'vane' | 'dome'
+//   move  : 'door' | 'shutter' | 'sign' | 'vane' | 'dome' | 'gear' | 'scope'（gear 一直轉；dome、scope 只在晚上轉）
 //   mode  : 'toggle'（在兩個狀態間轉）| 'sway'（來回擺動）| 'spin'（持續轉動）
 //   swing : toggle = 要轉幾度；sway = 擺幅（度）；spin = 每秒幾度
 //   state : toggle 用，匯出時是 'closed' 還是 'open'
@@ -77,7 +77,7 @@ function rotate(o, deg) {
   o.quaternion.copy(u.baseQ).premultiply(_q[0]);
 }
 
-// env.wind：0～2，風越大吊牌擺越大、風向標轉越快；env.night：觀星塔圓頂只在晚上轉
+// env.wind：0～2，風越大吊牌擺越大、風向標轉越快；env.night：觀星塔圓頂、望遠鏡只在晚上轉
 export function update(dt, env = {}) {
   const wind = env.wind ?? 1, time = performance.now() / 1000;
   for (const o of ALL) {
@@ -91,7 +91,7 @@ export function update(dt, env = {}) {
     } else if (u.mode === 'sway') {
       rotate(o, Math.sin(time * 1.7 + u.phase) * u.swing * (0.3 + 0.7 * wind) + Math.sin(time * 3.1 + u.phase) * 1.2 * wind);
     } else if (u.mode === 'spin') {
-      if (u.move === 'dome' && !env.night) continue;
+      if ((u.move === 'dome' || u.move === 'scope') && !env.night) continue;   // 圓頂、望遠鏡只在晚上轉
       const k = u.move === 'vane' ? wind * (0.6 + 0.4 * Math.sin(time * 0.3 + u.phase)) : 1;
       u.ang += u.swing * k * dt;
       rotate(o, u.ang);

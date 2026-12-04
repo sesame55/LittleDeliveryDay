@@ -5,17 +5,21 @@
 // 做的事：
 // 1. 顏色：Blender 多匯出一層空白顏色（COLOR_0 全白、真正顏色在 COLOR_1）時，把真正的顏色搬回 COLOR_0
 // 2. 角色：只留自己的動作（例如 char_pom 只留 Pom_ 開頭的；主角留 Idle/Float/Happy/Wave）
-// 3. 去掉重複與沒用到的資料，把座標等數字改用比較省空間的格式（quantize），再用 meshopt 壓縮
+// 3. 面數太多、遊戲裡又看不清楚細節的模型（遠方的燈塔、一大片的花田）先減面，見下方 SIMPLIFY
+// 4. 去掉重複與沒用到的資料，把座標等數字改用比較省空間的格式（quantize），再用 meshopt 壓縮
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions';
-import { dedup, prune, quantize, meshopt } from '@gltf-transform/functions';
-import { MeshoptEncoder, MeshoptDecoder } from 'meshoptimizer';
+import { dedup, prune, quantize, meshopt, dequantize, weld, simplify } from '@gltf-transform/functions';
+import { MeshoptEncoder, MeshoptDecoder, MeshoptSimplifier } from 'meshoptimizer';
 
 const DIR = process.env.MODELS_DIR || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'models');
-await MeshoptEncoder.ready; await MeshoptDecoder.ready;
+await MeshoptEncoder.ready; await MeshoptDecoder.ready; await MeshoptSimplifier.ready;
+
+// 減面：檔名開頭 → 保留幾成的三角形。已經減過的會記在檔案裡，不會重複減
+const SIMPLIFY = { field_patch_: 0.2, landmark_lighthouse: 0.2 };
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({
   'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
 
@@ -29,6 +33,12 @@ function allWhite(acc) {
   return true;
 }
 
+function countTris(root) {
+  let n = 0;
+  for (const m of root.listMeshes()) for (const p of m.listPrimitives()) n += (p.getIndices() ? p.getIndices().getCount() : p.getAttribute('POSITION').getCount()) / 3;
+  return Math.round(n);
+}
+
 const args = process.argv.slice(2);
 const files = (args.length ? args : fs.readdirSync(DIR)).filter(f => f.endsWith('.glb'));
 let before = 0, after = 0;
@@ -37,9 +47,13 @@ for (const f of files) {
   const size0 = fs.statSync(file).size;
   const doc = await io.read(file);
   const root = doc.getRoot();
-  if (root.listExtensionsUsed().some(e => e.extensionName === 'EXT_meshopt_compression')) {
+  const ratio = Object.entries(SIMPLIFY).find(([k]) => path.basename(f).startsWith(k))?.[1];
+  const scene = root.getDefaultScene() || root.listScenes()[0];
+  const simplified = !!(scene && (scene.getExtras() || {}).simplified);
+  if (root.listExtensionsUsed().some(e => e.extensionName === 'EXT_meshopt_compression') && (!ratio || simplified)) {
     console.log(`跳過（已壓縮）：${f}`); continue;
   }
+  const tris0 = countTris(root);
   // 1. 顏色
   let fixed = 0;
   for (const mesh of root.listMeshes()) for (const prim of mesh.listPrimitives()) {
@@ -57,7 +71,12 @@ for (const f of files) {
     const keep = who === 'player' ? (n => !n.includes('_')) : (n => n.startsWith(who[0].toUpperCase() + who.slice(1) + '_'));
     for (const a of root.listAnimations()) if (!keep(a.getName())) { a.dispose(); dropped++; }
   }
-  // 3. 整理、量化、壓縮
+  // 3. 減面
+  if (ratio && !simplified) {
+    await doc.transform(dequantize(), weld(), simplify({ simplifier: MeshoptSimplifier, ratio, error: 0.01 }));
+    scene.setExtras({ ...(scene.getExtras() || {}), simplified: ratio });
+  }
+  // 4. 整理、量化、壓縮
   await doc.transform(dedup(), prune({ keepLeaves: true, keepAttributes: false, keepExtras: true }));   // 留著空節點：建築的盆栽擺放點
   // 量化會把位移、縮放併進節點；門窗這類會轉動的零件，轉軸要留在原處，所以先記下原本的位置
   const movers = root.listNodes().filter(n => n.getMesh() && (n.getExtras() || {}).move)
@@ -81,6 +100,7 @@ for (const f of files) {
   const size1 = fs.statSync(file).size;
   before += size0; after += size1;
   console.log(`${f}: ${(size0 / 1e6).toFixed(1)} MB → ${(size1 / 1e6).toFixed(2)} MB` +
-    (fixed ? `（修正顏色 ${fixed} 處）` : '') + (dropped ? `（拿掉別人的動作 ${dropped} 個）` : ''));
+    (fixed ? `（修正顏色 ${fixed} 處）` : '') + (dropped ? `（拿掉別人的動作 ${dropped} 個）` : '') +
+    (ratio && !simplified ? `（減面：${tris0} → ${countTris(root)} 個三角形）` : ''));
 }
 if (before) console.log(`合計：${(before / 1e6).toFixed(1)} MB → ${(after / 1e6).toFixed(1)} MB`);
