@@ -60,6 +60,29 @@ kbd{display:inline-block;min-width:26px;padding:2px 7px;border:1px solid var(--l
 .who b{font-size:15px}.who small{opacity:.65;margin-left:6px}
 .who ul{margin:6px 0 0;padding-left:18px;font-size:14px}
 .who li.lock{opacity:.5;list-style:circle}
+/* 咖啡簿：書籤＋翻頁。書籤是垂在書頁上緣的緞帶，選中的那條比較長、顏色比較深 */
+.booktabs{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 -14px;padding-left:14px;position:relative;z-index:3;pointer-events:none}   /* 往下壓 14px：緞帶尾巴垂在書頁上緣，疊在書頁前面 */
+.booktabs button{pointer-events:auto;border:0;background:var(--c);color:#fff;font:600 14px/1.2 "Noto Sans TC",sans-serif;padding:7px 12px 12px;border-radius:6px 6px 0 0;
+  clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 6px),0 100%);filter:saturate(.55) brightness(1.08);transform:translateY(-4px);transition:transform .15s,filter .15s;cursor:pointer;text-shadow:0 1px 1px rgba(0,0,0,.18)}
+.booktabs button:hover{filter:none;transform:translateY(-2px)}
+.booktabs button[aria-selected="true"]{filter:none;transform:translateY(0);padding-bottom:18px}
+.bookpages{position:relative;z-index:1;display:grid;grid-template-columns:1fr;background:#fffdf8;border:1px solid var(--line);border-top:4px solid var(--tab,#c9b28c);border-radius:4px 14px 14px 14px;box-shadow:0 2px 0 #eadfca,0 4px 0 #e2d6bf}
+.bookpages.spread{grid-template-columns:1fr 1fr;background:linear-gradient(90deg,#fffdf8 0,#fffdf8 calc(50% - 14px),#efe6d4 50%,#fffdf8 calc(50% + 14px),#fffdf8 100%)}
+.bookpages .page{padding:26px 16px 14px;border-top:0}
+.bookpages.spread .page+.page{border-left:1px dashed var(--line)}
+.bookpages h3{margin:12px 0 2px;font-size:15px;color:var(--sage)}
+.bookpages .page>h3:first-child{margin-top:0}
+.bookpages small.req{margin:0;opacity:.65}
+.bookpages .blank{display:flex;align-items:center;justify-content:center;text-align:center;opacity:.55;font-size:15px}
+.bookpages.turn-next{animation:pageNext .35s ease-out}
+.bookpages.turn-prev{animation:pagePrev .35s ease-out}
+@keyframes pageNext{from{transform:perspective(1400px) rotateY(-14deg) translateX(24px);transform-origin:left;opacity:.2}to{transform:none;opacity:1}}
+@keyframes pagePrev{from{transform:perspective(1400px) rotateY(14deg) translateX(-24px);transform-origin:right;opacity:.2}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){.bookpages.turn-next,.bookpages.turn-prev{animation:none}}
+.booknav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px}
+.booknav button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 14px;font:inherit;font-size:14px;min-height:36px;color:var(--ink);cursor:pointer}
+.booknav button:disabled{opacity:.35;cursor:default}
+#bookPg{font-size:13px;opacity:.65}
 .bottom{bottom:0;align-items:flex-end}
 .mid{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
 .act{pointer-events:auto;background:var(--sage);color:#fff;border:0;border-radius:999px;padding:10px 22px 10px 12px;font:700 16px "Noto Sans TC",sans-serif;display:flex;gap:10px;align-items:center;min-height:52px;box-shadow:0 6px 18px rgba(50,80,55,.35);transition:transform .15s}
@@ -120,11 +143,10 @@ body.touch #jumpBtn{display:inline-flex}
   body:not(.touch) .panel{left:50%;transform:translateX(-50%);top:132px;width:min(560px,calc(100vw - 48px));padding:24px 28px 20px;border-radius:20px;max-height:calc(100vh - 150px)}
   body:not(.touch) .panel.center{top:132px;width:min(520px,calc(100vw - 48px))}
   body:not(.touch) #shop,body:not(.touch) #help{width:min(940px,calc(100vw - 48px))}
-  body:not(.touch) #book{width:min(1180px,calc(100vw - 48px))}
-  body:not(.touch) #bookList{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px;margin-top:6px}
-  body:not(.touch) #bookList .who{border:1px solid var(--line);border-radius:14px;background:#fffdf8;padding:12px 14px 8px}
-  body:not(.touch) #bookList .who ul{font-size:15px;line-height:1.45;margin-top:4px}
-  body:not(.touch) #bookList .who li{margin:2px 0}
+  body:not(.touch) #book{width:min(940px,calc(100vw - 48px))}
+  body:not(.touch) .booktabs button{font-size:16px;padding:8px 16px 14px}
+  body:not(.touch) .bookpages .page{padding:32px 26px 20px;min-height:min(430px,calc(100vh - 400px))}
+  body:not(.touch) .bookpages h3{font-size:17px}
   body:not(.touch) #shopList{display:grid;grid-template-columns:1fr 1fr;column-gap:32px}
   body:not(.touch) #shopList .sub{grid-column:1/-1;margin-top:10px}
   body:not(.touch) #help .keys{grid-template-columns:auto 1fr auto 1fr;gap:10px 14px}

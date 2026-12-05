@@ -49,10 +49,15 @@ Object.values(MC.DECO).forEach(c => say(c.file, 'DECO'));
 MC.GLOW_PROPS.forEach(f => say(f, 'GLOW_PROPS'));
 [L.deck.lantern, L.deck.telescope, L.deck.bench, L.lemonCrate.file, L.market.file, 'sign_post', ...L.market.extras.map(e => e.file)].forEach(f => say(f, 'LANDMARKS'));
 L.field.kinds.forEach(k => say(L.field.prefix + k, 'LANDMARKS'));
+// 角色手上的道具與小桌
+for (const c of Object.values(MC.CHARACTERS)) {
+  Object.values(c.props || {}).forEach(p => say(p.file, 'CHARACTERS 的 props'));
+  if (c.table) say(c.table.file, 'CHARACTERS 的 table');
+}
 
 const have = new Set(fs.readdirSync(DIR).filter(f => f.endsWith('.glb')).map(f => f.slice(0, -4)));
 const used = new Set([...chars, ...props, ...blds]);
-const out = { missing: [], unused: [], raw: [], notes: [], tris: [] };
+const out = { missing: [], unused: [], raw: [], notes: [], todo: [], tris: [] };
 
 // ---- 缺檔（主角、居民的備援版本只要有一個就好） ----
 for (const [k, c] of Object.entries(MC.CHARACTERS)) {
@@ -75,12 +80,19 @@ for (const f of [...have].sort()) {
     const key = Object.keys(MC.CHARACTERS).find(k => (MC.CHARACTERS[k].files || [k + '_mochi', k]).includes(f));
     const c = MC.CHARACTERS[key];
     const anims = new Set((j.animations || []).map(a => a.name));
-    const lack = Object.entries(c.clips).filter(([, n]) => !anims.has(n)).map(([k, n]) => `${n}（${k}）`);
+    const wanted = Object.entries(c.clips).flatMap(([k, v]) => (Array.isArray(v) ? v : [v]).map(n => [k, n]));
+    // idle 一定要有；其他還沒做的動作只是待辦（遊戲會先用現有動作代替）
+    const lack = wanted.filter(([k, n]) => k === 'idle' && !anims.has(n)).map(([k, n]) => `${n}（${k}）`);
+    const todo = wanted.filter(([k, n]) => k !== 'idle' && !anims.has(n)).map(([, n]) => n);
     const first = (c.files || [key + '_mochi', key])[0] === f;   // 備援的舊版少幾個新動作沒關係，只檢查優先用的那個
     if (lack.length && first) out.notes.push(`${f}：沒有動作 ${lack.join('、')}`);
-    const extra = [...anims].filter(n => !Object.values(c.clips).includes(n));
+    if (todo.length && first) out.todo.push(`${f}：${[...new Set(todo)].join('、')}`);
+    const extra = [...anims].filter(n => !wanted.some(([, w]) => w === n));
     if (extra.length) out.notes.push(`${f}：有遊戲沒用到的動作 ${extra.join('、')}`);
     if (!names.has('head')) out.notes.push(`${f}：找不到 head 骨頭，表情不會跟著頭動`);
+    // 手上道具要掛的骨頭（例：Mori 的 tea_prop、book_prop）
+    if (first) for (const [k, p] of Object.entries(c.props || {}))
+      if (!names.has(p.socket)) out.notes.push(`${f}：找不到道具 ${k} 要掛的 ${p.socket}，這件道具不會出現`);
     if (c.anchor && /_(mochi|v\d+)$/.test(f) && !c.anchor.some(a => names.has(a)))
       out.notes.push(`${f}：找不到托盤掛點（${c.anchor.join(' 或 ')}），托盤會用舊版的位置`);
   }
@@ -103,6 +115,7 @@ list('遊戲要用但找不到的檔案', out.missing, '遊戲會先用程式畫
 list('models/ 裡有、但遊戲沒用到的檔案', out.unused, '如果是新模型，要加進 model-config.js 並請 Claude 接上');
 list('還沒壓縮的檔案', out.raw, '雙擊 compress-models.bat 壓縮');
 list('要注意的地方', out.notes);
+list('設定好、但模型還沒有的動作（做好放進來就會自動用）', out.todo);
 out.tris.sort((a, b) => b[1] - a[1]);
 const total = out.tris.reduce((s, t) => s + t[1], 0);
 console.log(`\n所有模型檔的三角形加起來約 ${(total / 1e4).toFixed(0)} 萬個；最多的五個：`);

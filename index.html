@@ -74,7 +74,13 @@
   <button class="x" type="button" data-close="book" aria-label="關閉">×</button>
   <h2>咖啡簿</h2>
   <p>每位客人送到第 1、3、5、8、12 杯時，會多知道一點他的故事。</p>
-  <div id="bookList"></div>
+  <div id="bookTabs" class="booktabs" role="tablist" aria-label="客人書籤"></div>
+  <div id="bookList" class="bookpages"></div>
+  <div class="booknav">
+    <button id="bookPrev" type="button" aria-label="上一頁">‹ 上一頁</button>
+    <span id="bookPg"></span>
+    <button id="bookNext" type="button" aria-label="下一頁">下一頁 ›</button>
+  </div>
 </aside>
 
 <aside id="shop" class="panel hidden" aria-label="小店">
@@ -754,7 +760,7 @@ function fitFace(model,opt){
   const meshes=[];model.updateMatrixWorld(true);
   model.traverse(c=>{if(c.isMesh){meshes.push(c);if(c.isSkinnedMesh)c.skeleton.update();}});
   const M=model.matrixWorld,inv=M.clone().invert(),rc=new THREE.Raycaster();
-  const isBody=h=>{const m=Array.isArray(h.object.material)?h.object.material[h.face.materialIndex]:h.object.material;return /mochi|ivory/i.test(m&&m.name||'');};
+  const isBody=h=>{const m=Array.isArray(h.object.material)?h.object.material[h.face.materialIndex]:h.object.material;return BODY_MAT.test(m&&m.name||'');};
   const hit=(x,y)=>{const o=new THREE.Vector3(x,y,5).applyMatrix4(M),t=new THREE.Vector3(x,y,0).applyMatrix4(M);
     rc.set(o,t.sub(o).normalize());const h=rc.intersectObjects(meshes,false)[0];return h?{body:isBody(h),z:h.point.applyMatrix4(inv).z}:null;};
   const hb=model.getObjectByName('head');const hy=hb?hb.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv).y:1.1;
@@ -956,32 +962,43 @@ function cupGroup(c,mochi){const g=new THREE.Group();let wy;
   return g;}
 // 新版小泡每盤放兩樣：有點心時一杯飲料配一個點心同一盤，其餘飲料兩杯一盤（剩一樣就用單杯小木盤）。
 // 回傳每一盤放什麼：數字＝tray 裡第幾杯，'snack'＝點心。例：3 杯＋1 點心 → [[0,'snack'],[1,2]]
-function trayPlan(){const out=[];let d=0,s=snacks;
-  while(s>0&&d<tray.length){out.push([d++,'snack']);s--;}
+// 要送的信也一樣配一杯飲料（'letter'），信先配、點心後配；撿到的事件失物（'ev:<種類>'）比較大，自己佔最後一盤
+const carryKind=()=>{try{return CARRY?CARRY.kind:null;}catch(e){return null;}};   // 撿到的事件失物種類
+const hasLetter=()=>{try{return REQS.some(r=>!r.done&&r.type==='letter'&&r.stage===1);}catch(e){return false;}};   // 啟動初期 REQS 還沒建好時當作沒有信
+function trayPlan(){const out=[],ex=[...(hasLetter()?['letter']:[]),...Array(snacks).fill('snack')];let d=0,e=0;
+  while(e<ex.length&&d<tray.length)out.push([d++,ex[e++]]);
   while(d<tray.length){out.push(d+1<tray.length?[d,d+1]:[d]);d+=2;}
-  while(s>0){out.push(s>1?['snack','snack']:['snack']);s-=2;}
+  while(e<ex.length){out.push(ex.slice(e,e+2));e+=2;}
+  if(carryKind())out.push(['ev:'+carryKind()]);
   return out;}
+// 盤子上的信：平放，稍微斜一點
+// 盤子上的事件失物（鴿子、帽子、望遠鏡、小鳥）：自己佔一個金邊盤，最長縮到約 0.8 m（可以稍微超出盤子），底部貼在盤面
+const _eb=new THREE.Box3(),_es=new THREE.Vector3();
+function eventOnTray(kind){const m=specialMesh(kind),g=new THREE.Group();g.add(m);m.updateMatrixWorld(true);
+  _eb.setFromObject(m);_eb.getSize(_es);const k=Math.min(1,0.8/Math.max(_es.x,_es.z,0.01));
+  m.scale.multiplyScalar(k);m.position.y-=_eb.min.y*k;g.rotation.y=0.4;g.traverse(o=>{o.userData.noPick=true;});return g;}
+function letterOnTray(){const g=specialMesh('letter');g.scale.setScalar(0.8);g.position.y=0.01;g.rotation.y=-0.35;g.traverse(o=>{o.userData.noPick=true;});return g;}
 // 盤子上的點心（可頌）：底部在盤面上
 function snackOnTray(){let g=glbItem('snack_croissant');
   if(g)g.scale.setScalar(0.75);else{g=new THREE.Group();croissant(g,0,0.08,0,0.4);}
   g.rotation.y=0.5;g.userData.noPick=true;return g;}
-// 新版小泡：照 trayPlan 分盤，第二盤以後有東西才出現；舊版：全部放在同一個托盤，點心浮在上方
+// 新版小泡：照 trayPlan 分盤，第二盤以後有東西才出現；舊版：全部放在同一個托盤，失物、信、點心浮在上方
 function renderTray(){
   cupMeshes.forEach(c=>c.removeFromParent());cupMeshes=[];const mochi=!!P.anchor,SL=slots(cap);
   if(!mochi)tray.forEach((c,i)=>{const g=cupGroup(c,false);g.position.set(SL[i][0],-0.03,SL[i][1]);P.tray.add(g);cupMeshes.push(g);});
   else{const plates=trayPlan(),all=[P.tray,...P.extra];
     plates.forEach((p,k)=>p.forEach((it,j)=>{
-      const g=it==='snack'?snackOnTray():cupGroup(tray[it],true);
+      const g=it==='snack'?snackOnTray():it==='letter'?letterOnTray():typeof it==='string'?eventOnTray(it.slice(3)):cupGroup(tray[it],true);
       g.position.set(p.length===2?(j?TR.cupX:-TR.cupX):0,0,0);all[k].add(g);cupMeshes.push(g);}));
     P.extra.forEach((t,k)=>{const on=plates.length>k+1;if(on&&!t.visible)t.userData.init=false;t.visible=on;});
-    all.forEach((t,k)=>trayLook(t,plates[k]?plates[k].length:0));}
+    all.forEach((t,k)=>trayLook(t,!plates[k]?0:String(plates[k][0]).startsWith('ev:')?2:plates[k].length));}   // 失物用大的金邊盤
   $('trayHud').innerHTML=tray.map(c=>`<span class="cup"><span class="dot" style="background:${DRINKS[c.d].band}"></span>${DRINKS[c.d].name}${c.top?`<small>＋${TOPS[c.top].name}</small>`:''}</span>`).join('')+
     `<span class="cup empty">托盤 ${tray.length}/${cap}</span>`+(snackMax?`<span class="cup empty">點心 ${snacks}/${snackMax}</span>`:'');}
 
 /* 新版小泡的漂浮托盤：第一盤照模型的 tray_anchor 擺在身前，第二、三盤在身後依序跟著飄；盤下有薄荷綠光環，盤與盤之間有小光點 */
 const MINT=0x9fe6cf,haloG=new THREE.TorusGeometry(0.5,0.018,8,40),dotG=new THREE.SphereGeometry(0.035,8,6);
-P.extra=[1,2,3].map(()=>{const t=new THREE.Group();t.visible=false;t.userData.noPick=true;scene.add(t);return t;});
-const TRAY_DOTS=[...Array(9)].map(()=>{const d=new THREE.Mesh(dotG,new THREE.MeshBasicMaterial({color:MINT,transparent:true,opacity:0.8,depthWrite:false}));d.visible=false;d.userData.noPick=true;scene.add(d);return d;});
+P.extra=[1,2,3,4].map(()=>{const t=new THREE.Group();t.visible=false;t.userData.noPick=true;scene.add(t);return t;});
+const TRAY_DOTS=[...Array(12)].map(()=>{const d=new THREE.Mesh(dotG,new THREE.MeshBasicMaterial({color:MINT,transparent:true,opacity:0.8,depthWrite:false}));d.visible=false;d.userData.noPick=true;scene.add(d);return d;});
 let trayDeco=[];
 function trayHalo(t){const m=new THREE.Mesh(haloG,new THREE.MeshBasicMaterial({color:MINT,transparent:true,opacity:0.45,depthWrite:false}));m.rotation.x=Math.PI/2;m.position.y=-0.15;m.userData.noPick=true;m.userData.halo=true;t.add(m);return m;}
 // 依目前的主角模型換托盤外觀：新版用金邊圓托盤 prop_tray_mochi（承杯面在原點），舊版用 prop_tray；都沒有就用程式畫的
@@ -1018,9 +1035,12 @@ function followTrays(dt,time){
 
 /* 手上帶著的東西（事件失物、要送的信、點心）浮在托盤上方 */
 const CARRY_G=new THREE.Group();CARRY_G.userData.noPick=true;CARRY_G.position.set(0,0.95,0);P.tray.add(CARRY_G);let carryKey=null;
-function updateCarry(){const list=[];if(CARRY)list.push(CARRY.kind);
-  if(REQS.some(r=>!r.done&&r.type==='letter'&&r.stage===1))list.push('letter');
-  if(!P.anchor)for(let i=0;i<Math.min(snacks,2);i++)list.push('snack');   // 新版小泡的點心放在盤子上（renderTray）
+let trayLetter='';
+function updateCarry(){const list=[];
+  const lt=hasLetter(),tk=(CARRY?CARRY.kind:'')+'|'+lt;if(P.anchor&&tk!==trayLetter){trayLetter=tk;renderTray();}   // 新版小泡的失物、信、點心放在盤子上（renderTray）
+  if(!P.anchor&&CARRY)list.push(CARRY.kind);
+  if(!P.anchor&&lt)list.push('letter');
+  if(!P.anchor)for(let i=0;i<Math.min(snacks,2);i++)list.push('snack');
   const key=list.join(',');if(key===carryKey)return;carryKey=key;CARRY_G.clear();
   list.forEach((k,i)=>{let g;
     if(k==='snack'){g=glbItem('snack_croissant');if(!g){g=new THREE.Group();croissant(g,0,0.08,0,0.35);}else g.scale.setScalar(0.6);}
@@ -1156,7 +1176,7 @@ function spawnNightItems(){
   [...NIGHT_SPOTS].sort(()=>Math.random()-0.5).slice(0,shower?6:3).forEach(([x,z,y])=>collectItem('meteor',x,z,y));}
 
 /* ---------- 一天 ---------- */
-const DAY={n:1,total:8,spawned:0,done:0,earned:0,liked:0,items:0,pages:0,over:false,overT:0,closed:false,bonus:0};
+const DAY={n:1,total:8,spawned:0,done:0,earned:0,liked:0,items:0,pages:0,drank:0,over:false,overT:0,closed:false,bonus:0};
 let dayLight=0;
 function save(){if(!saveReady)return;try{localStorage.setItem('dl-save',JSON.stringify({v:5,nt:NIGHT.taught,tot:STATS.total,hearts,UP,INV,day:DAY.n,
   npc:Object.fromEntries(NPCS.map(n=>[n.id,{s:n.served,k:n.likeKnown,h:n.hintHeard,st:n.state,r:n.reqN}])),cur:snapDay()}));}catch(e){}}
@@ -1183,6 +1203,7 @@ function restoreDay(c){if(!c||c.day!==DAY.n||!c.D)return false;
   NPCS.forEach(n=>{const o=c.orders?.[n.id];if(o&&DRINKS[o])n.order=o;});
   envT=NIGHT.on?2:DAY.done/DAY.total;if(DAY.open&&!NIGHT.on&&OPEN_SIGN.board)OPEN_SIGN.board.rotation.y=Math.PI;
   renderTray();renderReqs();
+  if(DAY.over)drinkLeftovers();   // 舊存檔打烊時托盤還有飲料：也喝掉
   if(DAY.closed)showDaySummary();else if(DAY.over)DAY.overT=0.8;
   toast(NIGHT.on?'接著昨晚的夜間營業繼續':`接著第 ${DAY.n} 天的進度繼續`,3.2);return true;}
 
@@ -1277,22 +1298,51 @@ function deliver(n){
   else if(!liked&&!cup.top&&!n.likeKnown&&(!n.hintHeard||Math.random()<0.4)){n.hintHeard=true;n.sayNext=n.hintTxt.replace(/[「」]/g,'');toast(`${n.name} 好像喜歡什麼配料……記在咖啡簿裡了`);}
   const k=STORY_AT.indexOf(n.served);
   if(k>=0){DAY.pages++;toast(`咖啡簿新增一頁：${n.name}`);renderBook();}
-  if(DAY.done>=DAY.total){DAY.over=true;DAY.overT=2.2;}
+  if(DAY.done>=DAY.total){DAY.over=true;DAY.overT=2.2;setTimeout(drinkLeftovers,1300);}   // 送完最後一杯，稍等一下把多的喝掉
   save();
   chime(h>=5?[659,784,988,1319,1568]:h>=3?[659,784,988,1319]:[659,784,988]);
   for(let j=0;j<Math.min(h,6);j++)heart(n.g.position,j);}
 function interact(it){if(!it)return;if(it.kind==='opensign')openShop();else if(it.kind==='machine')brew();else if(it.kind==='tops')openTops();else if(it.kind==='snack')takeSnack();else deliver(it);}
 
-function renderBook(){
-  let total=0;
-  $('bookList').innerHTML=NPCS.filter(n=>n.state==='resident').map(n=>{const items=n.story.map((s,i)=>{const need=STORY_AT[i];const ok=n.served>=need;if(ok)total++;
+// 咖啡簿是一本書：每位客人一頁，上方的名字書籤點了直接翻到那位。
+// 電腦版一次攤開兩面（左：資料與故事，右：委託的小故事）；手機一次一面，按鈕或左右滑動翻頁
+const BOOK={who:null,half:0},BOOK_COL={mori:'#8fae92',pip:'#e3a77c',vega:'#8f93c9',juno:'#d98f7e',lulu:'#a9c98c',pom:'#7fa7c6'};
+const bookSpread=()=>!document.body.classList.contains('touch')&&matchMedia('(min-width:701px)').matches;
+function bookUnits(){const out=[];NPCS.filter(n=>n.state==='resident').forEach(n=>{
+  if(bookSpread())out.push([n.id,0]);else{out.push([n.id,0]);if(REQ_STORIES[n.id])out.push([n.id,1]);}});return out;}
+function bookGo(step){const U=bookUnits();if(!U.length)return;
+  let i=U.findIndex(([id,h])=>id===BOOK.who&&(bookSpread()||h===BOOK.half));if(i<0)i=0;
+  const j=Math.max(0,Math.min(U.length-1,i+step));if(j===i)return;[BOOK.who,BOOK.half]=U[j];renderBook(step>0?'next':'prev');}
+function renderBook(turn){
+  let total=0;const R=NPCS.filter(n=>n.state==='resident');
+  const pages={};
+  R.forEach(n=>{const items=n.story.map((s,i)=>{const need=STORY_AT[i];const ok=n.served>=need;if(ok)total++;
     return ok?`<li>${s}</li>`:`<li class="lock">送到第 ${need} 杯解鎖</li>`;}).join('');
     const like=n.likeKnown?`最愛：${likeName(n)}`:n.hintHeard?`喜好線索：${n.hintTxt}`:'喜好：？？？';
     // 委託的小故事：完成這位客人的委託累積到 REQ_STORY_AT 次解鎖
-    const RS=REQ_STORIES[n.id];const req=RS?`<div class="like">委託的小故事（已完成 ${n.reqN} 次）</div><ul>`+RS.map((s,i)=>{const need=REQ_STORY_AT[i];const ok=n.reqN>=need;if(ok)total++;
-      return ok?`<li>${s}</li>`:`<li class="lock">完成 ${need} 次委託解鎖</li>`;}).join('')+'</ul>':'';
-    const bd=BIRTH[n.id];return `<div class="who"><b>${n.name}</b><small>已送 ${n.served} 杯 · 生日：${SEASONS[Math.floor((bd-1)/7)].name}季第 ${(bd-1)%7+1} 天</small><div class="like">${like}</div><ul>${items}</ul>${req}</div>`;}).join('');
-  $('bookN').textContent=total+'/'+residents().reduce((a,n)=>a+STORY_AT.length+(REQ_STORIES[n.id]?REQ_STORY_AT.length:0),0);}
+    const RS=REQ_STORIES[n.id];const req=RS?RS.map((s,i)=>{const need=REQ_STORY_AT[i];const ok=n.reqN>=need;if(ok)total++;
+      return ok?`<li>${s}</li>`:`<li class="lock">完成 ${need} 次委託解鎖</li>`;}).join(''):'';
+    const bd=BIRTH[n.id];
+    pages[n.id]=[`<div class="page who"><b>${n.name}</b><small>已送 ${n.served} 杯 · 生日：${SEASONS[Math.floor((bd-1)/7)].name}季第 ${(bd-1)%7+1} 天</small><div class="like">${like}</div><h3>小故事</h3><ul>${items}</ul></div>`,
+      RS?`<div class="page who"><h3>委託的小故事</h3><small class="req">已完成 ${n.reqN} 次委託</small><ul>${req}</ul></div>`:`<div class="page who blank"><p>這一頁還空著。<br>也許哪天 ${n.name} 會有事情想拜託你。</p></div>`];});
+  $('bookN').textContent=total+'/'+residents().reduce((a,n)=>a+STORY_AT.length+(REQ_STORIES[n.id]?REQ_STORY_AT.length:0),0);
+  if(!R.length){$('bookList').innerHTML='<div class="page who blank"><p>還沒有客人。</p></div>';$('bookTabs').innerHTML='';$('bookPg').textContent='';return;}
+  if(!R.some(n=>n.id===BOOK.who)){BOOK.who=R[0].id;BOOK.half=0;}
+  const spread=bookSpread(),P2=pages[BOOK.who];if(!spread&&!REQ_STORIES[BOOK.who])BOOK.half=0;
+  const L=$('bookList');L.classList.toggle('spread',spread);
+  L.innerHTML=spread?P2.join(''):P2[BOOK.half];L.style.setProperty('--tab',BOOK_COL[BOOK.who]||'#c9b28c');
+  if(turn){L.classList.remove('turn-next','turn-prev');void L.offsetWidth;L.classList.add('turn-'+turn);}
+  $('bookTabs').innerHTML=R.map(n=>`<button type="button" role="tab" data-who="${n.id}" aria-selected="${n.id===BOOK.who}" style="--c:${BOOK_COL[n.id]||'#c9b28c'}">${n.name}</button>`).join('');
+  const U=bookUnits(),i=U.findIndex(([id,h])=>id===BOOK.who&&(spread||h===BOOK.half));
+  $('bookPg').textContent=`${i+1} / ${U.length}`;$('bookPrev').disabled=i<=0;$('bookNext').disabled=i>=U.length-1;}
+$('bookTabs').addEventListener('click',e=>{const b=e.target.closest('[data-who]');if(!b||b.dataset.who===BOOK.who&&BOOK.half===0)return;
+  const R=NPCS.filter(n=>n.state==='resident').map(n=>n.id),dir=R.indexOf(b.dataset.who)>R.indexOf(BOOK.who)?'next':'prev';
+  BOOK.who=b.dataset.who;BOOK.half=0;renderBook(dir);});
+$('bookPrev').addEventListener('click',()=>bookGo(-1));$('bookNext').addEventListener('click',()=>bookGo(1));
+{let sx=null;const L=$('bookList');   // 手機：左右滑動翻頁
+  L.addEventListener('touchstart',e=>{sx=e.touches[0].clientX;},{passive:true});
+  L.addEventListener('touchend',e=>{if(sx==null)return;const dx=e.changedTouches[0].clientX-sx;sx=null;if(Math.abs(dx)>50)bookGo(dx<0?1:-1);});}
+addEventListener('resize',()=>{if(!$('book').classList.contains('hidden'))renderBook();});
 
 /* 收集物 */
 const ITEMS=[];
@@ -1446,7 +1496,8 @@ function genReqs(){
 function reqCredit(id){const n=NPCS.find(x=>x.id===id);if(!n)return;n.reqN=(n.reqN||0)+1;
   if(REQ_STORIES[id]&&REQ_STORY_AT.includes(n.reqN))setTimeout(()=>{toast(`咖啡簿多了一頁：${n.name} 的委託小故事`,3.6);chime([784,988,1175,1568]);},1600);
   renderBook();}
-function completeReq(r,n,line){r.done=true;rewardHearts(r.reward);reqCredit(r.who);say(n,line,3.8);toast(`委託完成：${r.text}　+${r.reward} ♥`,3.4);chime([659,784,988,1319]);
+function npcThanks(n){if(n.glb)oneShot(n,n.glb.acts.thanks?'thanks':'happy');}   // 道謝：有點頭動作（Mori_Nod）就點頭，沒有就開心
+function completeReq(r,n,line){r.done=true;npcThanks(n);rewardHearts(r.reward);reqCredit(r.who);say(n,line,3.8);toast(`委託完成：${r.text}　+${r.reward} ♥`,3.4);chime([659,784,988,1319]);
   if(REQS.every(x=>x.done))toast('今天的委託都完成了！',3);renderReqs();save();}
 function reqStatus(r){if(r.done)return '完成';
   if(r.type==='combo')return `沖好送去（${DRINKS[r.d].name}＋${TOPS[r.top].name}）`;
@@ -1485,7 +1536,7 @@ function triggerEvent(){EVENT.armed=false;
   const [x,z]=e.spots[Math.floor(Math.random()*e.spots.length)];specialItem(e.kind,x,z,0,{ev:e},true);}
 // 跟角色互動時，先處理委託與事件的交件。回傳 true 表示這次互動已經用掉了
 function handleSpecial(n){let done=false;
-  if(CARRY&&CARRY.target===n.id){const e=CARRY;CARRY=null;EVENT.done=true;rewardHearts(3);say(n,e.thanks,3.8);toast(`${e.label}還給 ${n.name} 了！ +3 ♥`);chime([659,784,988]);done=true;}
+  if(CARRY&&CARRY.target===n.id){const e=CARRY;CARRY=null;EVENT.done=true;npcThanks(n);rewardHearts(3);say(n,e.thanks,3.8);toast(`${e.label}還給 ${n.name} 了！ +3 ♥`);chime([659,784,988]);done=true;}
   if(EVENT.kind==='smoke'&&!EVENT.done&&n.id==='pip'){EVENT.done=true;smokeDark(false);rewardHearts(3);say(n,'謝謝你……我差點把烤箱燒掉了！',3.8);toast('麵包店的煙散了 +3 ♥');done=true;}
   for(const r of REQS){if(r.done)continue;
     if(r.type==='fetch'&&r.who===n.id&&r.got>=r.need){completeReq(r,n,r.thanks);done=true;}
@@ -1498,11 +1549,17 @@ function handleSpecial(n){let done=false;
   return false;}
 
 /* ---------- 打烊 ---------- */
+// 今天的訂單都送完了，托盤上還有做多、做錯沒人要的飲料：小泡自己喝掉（打烊小結會記一筆）
+function drinkLeftovers(){if(!DAY.over||!tray.length)return;
+  const n=tray.length;tray.length=0;DAY.drank=(DAY.drank||0)+n;renderTray();
+  oneShot(P,'happy');steam(10);chime([784,659,523]);
+  toast(n>1?`沒送出去的 ${n} 杯，小泡自己喝掉了。暖呼呼的～`:'沒送出去的那杯，小泡自己喝掉了。暖呼呼的～',3);save();}
 // 打烊小結。燈串獎勵只在第一次打開時發；之後（關掉別的面板、重新整理）只是再顯示一次
 function showDaySummary(){const first=!DAY.closed;
   if(first){DAY.closed=true;DAY.bonus=NIGHT.on?0:closeBonus;hearts+=DAY.bonus;$('hearts').textContent=hearts;save();}
   const lines=[`送出 ${DAY.done} 杯飲料`,`得到 ${DAY.earned} ♥`+(DAY.bonus?`，燈串加碼 +${DAY.bonus} ♥`:''),`猜中客人最愛 ${DAY.liked} 次`,`撿到 ${DAY.items} 個收集物`];
   if(DAY.pages)lines.push(`咖啡簿新增 ${DAY.pages} 頁`);
+  if(DAY.drank)lines.push(`沒送出去的 ${DAY.drank} 杯，小泡自己喝掉了`);
   const s=SEASONS[CLOCK.season];
   $('dayTitle').textContent=NIGHT.on?'夜間營業結束了':`小泡的第 ${DAY.n} 天打烊了`;
   $('dayText').textContent=NIGHT.on?'星星和燈都還亮著。留一點熱給明天，該睡了。':'今天辛苦了。小鎮的燈一盞一盞亮起來。';
@@ -1511,11 +1568,11 @@ function showDaySummary(){const first=!DAY.closed;
   $('nightBtn').textContent=(CLOCK.dayIn===7&&(CLOCK.season===1||CLOCK.season===3))?`夜間營業（今晚是${s.fest}）`:'夜間營業（4 杯）';
   $('dayNext').textContent=`${NIGHT.on?'睡覺':'直接睡覺'}，開始第 ${DAY.n+1} 天`;
   toggle('day',true);if(first)chime([523,659,784,1047,1319]);}
-function resetNPCs(night){NPCS.forEach((n,i)=>{n.pos[0]=n.home[0];n.pos[1]=n.home[1];n.pos[2]=n.home[2];n.ri=1;n.wait=0.5+i;npcSync(n);n.order=null;n.bkey='x';n.cool=night?2+i*3:2+i*4;n.greeted=false;n.say='';n.sayT=0;n.chatT=0;});NPCS.forEach(n=>{if(n.state==='arriving')placeArriving(n);});trip=0;}
+function resetNPCs(night){NPCS.forEach((n,i)=>{n.pos[0]=n.home[0];n.pos[1]=n.home[1];n.pos[2]=n.home[2];n.ri=1;n.wait=0.5+i;npcSync(n);n.order=null;n.bkey='x';n.cool=night?2+i*3:2+i*4;n.greeted=false;n.metToday=false;n.say='';n.sayT=0;n.chatT=0;});NPCS.forEach(n=>{if(n.state==='arriving')placeArriving(n);});trip=0;}
 function newDay(first){
   if(!first){STATS.lastServed=STATS.dayServed;STATS.stoneYesterday=STATS.stoneToday;DAY.n++;}
   STATS.dayServed=0;STATS.stoneToday=false;NIGHT.on=false;
-  Object.assign(DAY,{total:8,spawned:0,done:0,earned:0,liked:0,items:0,pages:0,over:false,overT:0,open:false,closed:false,bonus:0});flipT=0;if(OPEN_SIGN.board)OPEN_SIGN.board.rotation.y=0;
+  Object.assign(DAY,{total:8,spawned:0,done:0,earned:0,liked:0,items:0,pages:0,drank:0,over:false,overT:0,open:false,closed:false,bonus:0});flipT=0;if(OPEN_SIGN.board)OPEN_SIGN.board.rotation.y=0;
   resetNPCs(false);setClock();applySeason();envT=0;
   spawnItems();spawnDew();genReqs();armEvent();$('day').classList.add('hidden');
   const s=SEASONS[CLOCK.season];
@@ -1527,7 +1584,7 @@ function newDay(first){
   if(DAY.n<=2)toast('早上咖啡店還沒開，可以先四處逛逛、撿清晨的露水。準備好了到門口翻牌開店',5);
   checkArrivals('day');save();}
 function startNight(){
-  NIGHT.on=true;Object.assign(DAY,{total:4,spawned:0,done:0,earned:0,liked:0,items:0,pages:0,over:false,overT:0,open:true,closed:false,bonus:0});
+  NIGHT.on=true;Object.assign(DAY,{total:4,spawned:0,done:0,earned:0,liked:0,items:0,pages:0,drank:0,over:false,overT:0,open:true,closed:false,bonus:0});
   resetNPCs(true);$('day').classList.add('hidden');spawnNightItems();checkArrivals('night');
   toast('夜間營業開始了，今晚有 4 張訂單');
   if(!NIGHT.taught){NIGHT.taught=true;toast('Vega 教你做「月光牛奶」：溫牛奶加一點蜂蜜',4);save();}
@@ -1692,7 +1749,7 @@ function drawMap(obj){
 // 每個角色的檔案、頭的位置、動作名稱、表情微調都寫在 model-config.js 的 CHARACTERS
 const CHAR_INFO=MC.CHARACTERS;
 Object.entries(CHAR_INFO).forEach(([k,v])=>{if(!v.files)v.files=[k+'_mochi',k];});   // 沒寫就是新版 → 舊版
-const ONE_SHOT=['happy','wave','thanks','deliver'];
+const ONE_SHOT=['happy','wave','thanks','deliver','greet','pickup','stop'];   // 播一次就停的動作（其他的重複播）
 let GLTFLoaderC=null;
 // 讀 GLB 的工具：models/ 裡的檔案用 meshopt 壓縮過（見 tools/compress-models.mjs），要配解壓縮器
 async function gltfLoader(){
@@ -1729,25 +1786,67 @@ function attachGLB(o,gltf,info){
   // 主角的托盤掛點：麻糬版叫 tray_anchor，v6 叫 socket_tray
   const anchor=o===P?(info.anchor||[]).map(n=>model.getObjectByName(n)).find(Boolean)||null:null;
   // 新版（麻糬版、v6）模型臉是空白的：依模型的頭型量出臉的位置再貼表情（mochiFace）。模型裡有名稱含 mochi 的物件就算新版
-  let mochi=!!anchor;model.traverse(c=>{if(/mochi/i.test(c.name))mochi=true;});
+  let mochi=!!anchor;model.traverse(c=>{if(/mochi/i.test(c.name))mochi=true;if(c.isMesh&&(Array.isArray(c.material)?c.material:[c.material]).some(m=>BODY_MAT.test(m.name||'')))mochi=true;});
   const fopt={eye:'#2c2a36',blush:true,...(info.face||{})};
   let face=null;if(mochi){try{face=mochiFace(model,fopt);}catch(e){console.warn('表情位置',e);}}
   if(!face)face=facePlane(holder,info.r,fopt);
   const hb=model.getObjectByName('head');if(hb)hb.attach(holder);
   const mixer=new THREE.AnimationMixer(model);
   const acts={};
-  for(const [k,n] of Object.entries(info.clips)){const clip=THREE.AnimationClip.findByName(gltf.animations,n);if(clip)acts[k]=mixer.clipAction(clip);}
-  ONE_SHOT.forEach(k=>{if(acts[k]){acts[k].setLoop(THREE.LoopOnce);acts[k].clampWhenFinished=true;}});
-  const g={mixer,acts,cur:null,lock:false};
+  // 設定檔的動作可以是一個名稱，或好幾個名稱（輪流播，例如 Juno 畫畫／後退欣賞／思考）；模型裡沒有的動作就跳過
+  const vars={};
+  for(const [k,v] of Object.entries(info.clips)){
+    const list=(Array.isArray(v)?v:[v]).map(n=>THREE.AnimationClip.findByName(gltf.animations,n)).filter(Boolean).map(c=>mixer.clipAction(c));
+    if(!list.length)continue;acts[k]=list[0];if(list.length>1)vars[k]=list;
+    if(ONE_SHOT.includes(k))list.forEach(a=>{a.setLoop(THREE.LoopOnce);a.clampWhenFinished=true;});}
+  const g={mixer,acts,vars,cur:null,curK:null,varAt:0,lock:false};
   mixer.addEventListener('finished',()=>{g.lock=false;});
-  Object.assign(o,{body,head:new THREE.Object3D(),face,float:0,feet:[],glb:g});
+  Object.assign(o,{body,head:new THREE.Object3D(),face,float:0,feet:[],glb:g,glbModel:model,glbInfo:info});
+  if(o.cprops&&o.cprops.model!==model){Object.values(o.cprops.items).forEach(it=>it.m.removeFromParent());o.cprops=null;}
+  setupCharProps(o);
   if(o===P){P.anchor=anchor||null;
     if(anchor){P.g.add(P.tray);P.tray.rotation.set(0,0,0);}   // 托盤不跟身體傾斜：每幀照掛點位置擺（followTrays）
     else{P.body.add(P.tray);P.tray.position.set(0,0.92,0.92);}
     P.glbMats=mats;P.gmat={opacity:0.94,emissiveIntensity:0.22};dressTrays();renderTray();}
   playClip(o,'idle');}
+// 新版模型的身體材質名稱（麻糬版 Mochi／Ivory，Mori v3、主角 v7 叫 body）：用來找臉的位置、判斷是不是新版
+const BODY_MAT=/mochi|ivory|^body$/i;
+/* 角色手上的道具（model-config.js 的 props／propStates／table）：依目前播的動作，把道具掛到模型的掛點、放到小桌上或收起來。
+   只在換動作時搬一次，不每幀重掛。道具模型還沒載好時先跳過，載好後（swapSmall）再補上 */
+function setupCharProps(o){const info=o.glbInfo,model=o.glbModel;if(!info||!info.props||!model||o.cprops&&o.cprops.model===model)return;
+  if(o.cprops)Object.values(o.cprops.items).forEach(it=>it.m.removeFromParent());
+  const items={};
+  for(const [k,c] of Object.entries(info.props)){const src=PROP_LIB[c.file],sock=model.getObjectByName(c.socket);if(!src||!sock)continue;
+    const m=src.clone(true);m.traverse(x=>{x.userData.noPick=true;if(x.isMesh)x.castShadow=false;});items[k]={m,sock};}
+  if(!Object.keys(items).length)return;
+  o.cprops={model,items,clip:null};
+  // 小桌：放在角色家旁邊的地上（不掛在角色身上），桌面高度看模型裡的 tabletop_height
+  const T=info.table;if(T&&PROP_LIB[T.file]&&!o.ctable){const L=PROP_LIB[T.file];
+    const x=o.home[0]+T.at[0]*MS,z=o.home[2]+T.at[1]*MS,t=L.clone(true);t.position.set(x,heightAt(x,z),z);t.rotation.y=(T.ry||0)*DEG;scene.add(t);
+    let th=0.66;L.traverse(q=>{if(q.userData.tabletop_height!=null)th=q.userData.tabletop_height;});
+    addCol(x,z,0.35,0.35,th+0.1);o.ctable={g:t,top:new THREE.Vector3(x,t.position.y+th,z),near:T.near||3};}}
+function charPropState(o){const C=o.cprops;if(!C||!o.glb)return;const name=o.glb.cur?o.glb.cur.getClip().name:'';if(name===C.clip)return;C.clip=name;
+  const S=o.glbInfo.propStates||{},st={...(S.default||{}),...(S[name]||{})},tb=o.ctable;
+  const nearT=tb&&Math.hypot(o.pos[0]-tb.top.x,o.pos[2]-tb.top.z)<tb.near;const onT=[];
+  for(const [k,it] of Object.entries(C.items)){const mode=st[k]||'hand',m=it.m;
+    if(mode==='hand'){if(m.parent!==it.sock)it.sock.add(m);m.position.set(0,0,0);m.rotation.set(0,0,0);m.scale.set(1,1,1);m.visible=true;}
+    else if(mode==='table'&&nearT){const ws=it.sock.getWorldScale(new THREE.Vector3());scene.add(m);
+      m.position.copy(tb.top);m.rotation.set(0,(o.glbInfo.table.ry||0)*DEG,0);m.scale.copy(ws);m.visible=true;onT.push(m);}
+    else m.visible=false;}
+  // 茶托的原點在上表面、茶杯在杯底：放上桌後量整組最低點，整組抬到剛好貼著桌面，茶托才不會陷進桌面
+  if(onT.length){const b=new THREE.Box3();onT.forEach(m=>{m.updateMatrixWorld(true);b.expandByObject(m);});const dy=tb.top.y-b.min.y;onT.forEach(m=>m.position.y+=dy);}}
+// 手上道具冒蒸氣（Mori 喝茶時茶杯冒煙）：設定在 model-config.js 的 steam
+function propSteam(o,dt){const C=o.cprops,S=o.glbInfo&&o.glbInfo.steam;if(!C||!S||C.clip!==S.clip)return;const it=C.items[S.prop];if(!it||!it.m.visible)return;
+  if((C.steamT=(C.steamT||0)-dt)>0)return;C.steamT=0.45+Math.random()*0.3;
+  const v=it.m.getWorldPosition(new THREE.Vector3()),m=new THREE.Mesh(steamG,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.3,depthWrite:false}));
+  m.position.set(v.x+(Math.random()-0.5)*0.06,v.y+(S.dy||0.18),v.z+(Math.random()-0.5)*0.06);m.userData.noPick=true;scene.add(m);
+  fx.push({o:m,t:0,life:1.2,vy:0.25+Math.random()*0.15,delay:0,grow:true,sc:0.3,op:0.35});}
 function playClip(o,k,force){
-  const g=o.glb;if(!g)return;const a=g.acts[k]||g.acts.idle;if(!a)return;
+  const g=o.glb;if(!g)return;
+  if(g.vars[k]&&(g.curK!==k||time>g.varAt)){const L=g.vars[k],c=L.filter(a=>a!==g.acts[k]);   // 輪流播：每 8～14 秒換一個
+    if(g.curK===k||Math.random()<0.5)g.acts[k]=c[Math.floor(Math.random()*c.length)];g.varAt=time+8+Math.random()*6;}
+  g.curK=k;
+  const a=g.acts[k]||g.acts.idle;if(!a)return;
   if(g.cur===a&&!force)return;
   a.reset().play();if(g.cur&&g.cur!==a)g.cur.crossFadeTo(a,0.25,false);g.cur=a;}
 function oneShot(o,k){if(!o.glb||!o.glb.acts[k])return;o.glb.lock=true;playClip(o,k,true);}
@@ -1911,7 +2010,8 @@ function swapSmall(){
   if(PROP_LIB[D.wreath.file]){wreath.children.forEach(o=>o.visible=false);wreath.position.set(...D.wreath.pos);wreath.scale.setScalar(D.wreath.scale);putProp(D.wreath.file,0,0,0,0,wreath,false);}
   // 羽毛風鈴：模型從頂端往下掛，整串一起搖
   if(PROP_LIB[D.chime.file]){chime3.children.forEach(o=>o.visible=false);const m=putProp(D.chime.file,0,D.chime.y,0,0,chime3,false);chime3.userData.fe=[m];}
-  reskinItems();renderTray();carryKey=null;}
+  reskinItems();renderTray();carryKey=null;
+  [P,...NPCS].forEach(o=>{if(o.glbInfo)setupCharProps(o);});}   // 角色先載好、道具後到時補掛手上的道具
 // 咖啡店裡的擺設換成模型（位置在 model-config.js 的 CAFE_INSIDE）；缺哪個就保留哪個程式畫的
 function swapCafeInside(){const CF=MC.CAFE_INSIDE;
   // key＝CI 裡對應的程式畫版本；有模型就把它藏起來
@@ -2027,6 +2127,15 @@ function npcSeparate(dt){
 function playerVsNPC(p){for(const n of NPCS){if(!npcOut(n)||Math.abs(p.y-n.pos[1])>1.2)continue;
   const dx=p.x-n.pos[0],dz=p.z-n.pos[2],d=Math.hypot(dx,dz);if(d>=PLAYER_GAP)continue;
   if(d<1e-3){p.x+=PLAYER_GAP;continue;}p.x=n.pos[0]+dx/d*PLAYER_GAP;p.z=n.pos[2]+dz/d*PLAYER_GAP;}}
+// 居民現在該播哪個動作（模型沒有的就往下一個找，最後是 idle）：
+// 走路 walk → 閒聊 chat → 有訂單 idle → 有送信委託 letter（Pom 找信）→ 黃昏與晚上 night（打瞌睡、望遠鏡、發光）→ 職業動作 busy
+function npcClip(n){const A=n.glb.acts;
+  if(n.walking)return A.walk?'walk':'idle';
+  if(n.faceT>0&&A.chat)return 'chat';
+  if(n.order)return 'idle';
+  if(A.letter&&REQS.some(r=>!r.done&&r.type==='letter'))return 'letter';
+  if(A.night&&(NIGHT.on||DAY.over||envT>0.8))return 'night';
+  return A.busy?'busy':'idle';}
 function npcMove(n,dt){
   const R=ROUTES[n.id];let face=null;
   const pdx=pos.x-n.pos[0],pdz=pos.z-n.pos[2],pd=Math.hypot(pdx,pdz);
@@ -2037,7 +2146,8 @@ function npcMove(n,dt){
     if(n.wait>0)n.wait-=dt*(n.order?2.5:1);
     else{const t=R[n.ri],dx=t[0]-n.pos[0],dz=t[1]-n.pos[2],d=Math.hypot(dx,dz);
       // 目的地被別的客人站著時，走到旁邊一段時間就算到了，不會一直擠
-      if(d<0.06||(n.blockT>1.2&&d<NPC_GAP*1.4)){n.wait=t[2]?t[2]*(0.7+Math.random()*0.6):0;n.ri=(n.ri+1)%R.length;n.blockT=0;}
+      if(d<0.06||(n.blockT>1.2&&d<NPC_GAP*1.4)){n.wait=t[2]?t[2]*(0.7+Math.random()*0.6):0;if(t[2]&&n.glb&&!n.glb.lock)oneShot(n,'stop');   // 走到停留點：急停（Pom）
+        n.ri=(n.ri+1)%R.length;n.blockT=0;}
       else{const st=Math.min(d,(n.order?0.85:1.25)*(n.spd||1)*dt);const [vx,vz]=npcSteer(n,dx/d,dz/d);
         n.pos[0]+=vx*st;n.pos[2]+=vz*st;n.pos[1]=heightAt(n.pos[0],n.pos[2]);n.walking=true;face=Math.atan2(vx,vz);}}}
   if(face===null&&n.faceT>0){n.faceT-=dt;face=Math.atan2(n.faceTo[0]-n.pos[0],n.faceTo[1]-n.pos[2]);}   // 閒聊時看著對方
@@ -2087,7 +2197,7 @@ function step(){
   P.g.position.copy(pos);P.g.rotation.y=facing;
   squash=Math.max(0,squash-dt*4);
   const walk=moving&&onGround;const ph=time*11;
-  if(P.glb){if(!P.glb.lock)playClip(P,moving?'move':'idle');P.glb.mixer.update(dt);
+  if(P.glb){if(!P.glb.lock)playClip(P,moving?'move':tray.length&&P.glb.acts.carry?'carry':'idle');P.glb.mixer.update(dt);   // 托盤上有飲料、站著時播端盤
     if(P.glbMats){const op=P.gmat.opacity;P.glbMats.forEach(m=>{m.transparent=op<0.9;m.opacity=op;});}}
   else if(P.float){P.body.position.y=P.float+Math.sin(time*2.4)*0.09;P.body.rotation.x+=((walk?0.16:0)-P.body.rotation.x)*Math.min(1,dt*6);P.body.rotation.z=walk?Math.sin(time*5)*0.05:0;}
   else{P.body.rotation.x=0;P.body.position.y=walk?Math.abs(Math.sin(ph))*0.12:Math.sin(time*2)*0.03;P.body.rotation.z=walk?Math.sin(ph)*0.04:0;
@@ -2116,8 +2226,10 @@ function step(){
     if(n.face)drawFace(n.face,n.joy>0?'love':'happy',(NIGHT.on&&n.id==='mori')||n.blinkT<0);
     if(n.glb){
       const near=Math.hypot(pos.x-n.pos[0],pos.z-n.pos[2]);
-      if(near<4.5&&!n.near){n.near=true;if(!n.glb.lock)oneShot(n,'wave');}else if(near>6)n.near=false;
-      if(!n.glb.lock)playClip(n,!n.order&&n.glb.acts.busy?'busy':'idle');
+      // 主角靠近：今天第一次見面播 greet（Lulu 害羞縮小），之後揮手
+      if(near<4.5&&!n.near){n.near=true;if(!n.glb.lock)oneShot(n,!n.metToday&&n.glb.acts.greet?'greet':'wave');n.metToday=true;}else if(near>6)n.near=false;
+      if(!n.glb.lock)playClip(n,npcClip(n));
+      charPropState(n);propSteam(n,dt);
       n.glb.mixer.update(dt);}
     else n.body.position.y=(n.float?n.float+Math.sin(time*2.2+n.pos[2])*0.08:0)+(n.joy>0?Math.abs(Math.sin(n.joy*9))*0.35:Math.sin(time*2+n.pos[0])*0.04);
     // 頭轉向玩家
@@ -2176,7 +2288,7 @@ function step(){
   drops.instanceMatrix.needsUpdate=true;
   if(frame%40===0)steam(2,true);
   for(let i=fx.length-1;i>=0;i--){const p=fx[i];if(p.delay>0){p.delay-=dt;p.o.visible=false;continue;}p.o.visible=true;
-    p.t+=dt;p.o.position.y+=p.vy*dt;if(p.grow)p.o.scale.setScalar(1+p.t*1.5);const a=1-p.t/p.life;p.o.material.opacity=Math.max(0,a)*(p.grow?0.7:1);
+    p.t+=dt;p.o.position.y+=p.vy*dt;if(p.grow)p.o.scale.setScalar((p.sc||1)*(1+p.t*1.5));const a=1-p.t/p.life;p.o.material.opacity=Math.max(0,a)*(p.op||(p.grow?0.7:1));
     if(p.t>=p.life){p.o.removeFromParent();p.o.material.dispose();fx.splice(i,1);}}
   if(toastT>0){toastT-=dt;if(toastT<=0)nextToast();}
 
@@ -2185,7 +2297,7 @@ function step(){
   // 收集物
   for(let i=ITEMS.length-1;i>=0;i--){const it=ITEMS[i];it.g.rotation.y+=dt*1.5;it.g.position.y=it.base+Math.sin(time*2.5+i)*0.12;
     if(it.star){it.star.material.opacity=0.6+Math.sin(time*3+i)*0.35;it.star.position.y=it.y+6.2+Math.sin(time*2+i)*0.2;}
-    if(Math.hypot(pos.x-it.x,pos.z-it.z)<1.1&&Math.abs(pos.y-it.y)<1.2){if(it.type==='special'){scene.remove(it.g);if(it.star)overlay.remove(it.star);ITEMS.splice(i,1);onSpecial(it);continue;}INV[it.type]++;DAY.items++;scene.remove(it.g);if(it.star)overlay.remove(it.star);ITEMS.splice(i,1);
+    if(Math.hypot(pos.x-it.x,pos.z-it.z)<1.1&&Math.abs(pos.y-it.y)<1.2){oneShot(P,'pickup');if(it.type==='special'){scene.remove(it.g);if(it.star)overlay.remove(it.star);ITEMS.splice(i,1);onSpecial(it);continue;}INV[it.type]++;DAY.items++;scene.remove(it.g);if(it.star)overlay.remove(it.star);ITEMS.splice(i,1);
       if(it.type==='stone')STATS.stoneToday=true;toast(`撿到${ITEMN[it.type]}（${INV[it.type]}）`);chime([988,1319]);poof(it.g.position);save();}}
   stoneLamps.children.forEach(o=>{if(o.userData.spin){o.rotation.y+=dt;o.rotation.x+=dt*0.5;}});
   if(chime3.visible)chime3.userData.fe.forEach((g,i)=>{g.rotation.z=Math.sin(time*1.6+i)*0.12;});

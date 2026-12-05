@@ -11,19 +11,45 @@
 /* ---------- 角色 ---------- */
 // files：依序試的檔案（新版優先，舊版備援）；沒寫就是 <key>_mochi → <key>
 // hz／r：舊版模型的頭中心高度與頭半徑（貼表情用；頭中心＝head 骨頭高度＋0.12）
-// clips：遊戲裡的動作 → 模型裡的動作名稱
+// clips：遊戲裡的動作 → 模型裡的動作名稱。寫成 [ ] 好幾個名稱就輪流播（每 8～14 秒換一個）。
+//   模型裡還沒有的動作會自動跳過，照舊用 idle 等現有動作，所以可以先寫好、等新模型再放進來。
+//   主角：idle 站著、move 移動、happy 開心、wave 揮手、deliver 送達、carry 托盤上有飲料時站著（端盤）、pickup 撿東西（一次）
+//   居民：idle 站著、happy 收到飲料、wave 主角靠近時揮手、greet 今天第一次見面（一次，取代揮手）、thanks 道謝（一次；完成委託、還失物）
+//         walk 走路、chat 和別的居民閒聊、busy 沒事時的職業動作、night 黃昏與晚上沒事時、letter 有送信委託時、stop 走到停留點（一次）
 // face：新版模型表情位置的微調（dy＝上下移幾公尺，scale＝放大倍數）
 export const CHARACTERS = {
-  char_player: { who: 'player', files: ['char_player_v6', 'char_player_mochi', 'char_player'], hz: 1.18, r: 0.62,
+  char_player: { who: 'player', files: ['char_player_v7', 'char_player_v6', 'char_player_mochi', 'char_player'], hz: 1.18, r: 0.62,
     anchor: ['tray_anchor', 'socket_tray'],   // 主角的托盤掛點名稱（麻糬版、v6）
-    clips: { idle: 'Idle', move: 'Float', happy: 'Happy', wave: 'Wave', deliver: 'Deliver' } },
-  char_mori: { who: 'mori', hz: 1.16, r: 0.62, clips: { idle: 'Mori_Idle', happy: 'Mori_Happy', wave: 'Mori_Wave', thanks: 'Mori_Nod' } },
-  char_pip:  { who: 'pip',  hz: 1.16, r: 0.60, clips: { idle: 'Pip_Idle', happy: 'Pip_Happy', wave: 'Pip_Wave', busy: 'Pip_Knead' } },
-  char_vega: { who: 'vega', hz: 1.10, r: 0.63, clips: { idle: 'Vega_Idle', happy: 'Vega_Happy', wave: 'Vega_Wave', busy: 'Vega_Look' } },
-  char_juno: { who: 'juno', hz: 1.16, r: 0.61, clips: { idle: 'Juno_Idle', happy: 'Juno_Happy', wave: 'Juno_Wave', busy: 'Juno_Paint' } },
-  // Lulu 雙手捧星燈擋在臉前，表情往上移
-  char_lulu: { who: 'lulu', hz: 1.04, r: 0.56, face: { dy: 0.15 }, clips: { idle: 'Lulu_Idle', happy: 'Lulu_Happy', wave: 'Lulu_Wave', busy: 'Lulu_Peek' } },
-  char_pom:  { who: 'pom',  hz: 1.14, r: 0.60, clips: { idle: 'Pom_Idle', happy: 'Pom_Happy', wave: 'Pom_Wave', busy: 'Pom_Hurry' } },
+    clips: { idle: 'Idle', move: 'Float', happy: 'Happy', wave: 'Wave', deliver: 'Deliver', carry: 'Carry', pickup: 'Pickup' } },
+  // Mori v3：茶杯、茶碟、書本是分開的道具，依動作掛到手上的掛點、放到小桌上或收起來（props／propStates／table）
+  char_mori: { who: 'mori', files: ['char_mori_v3', 'char_mori_mochi', 'char_mori'], hz: 1.16, r: 0.62,
+    clips: { idle: 'Mori_Idle', happy: 'Mori_Happy', wave: 'Mori_Wave', thanks: 'Mori_Nod',
+      busy: ['Mori_Tea', 'Mori_Read'], night: 'Mori_Doze', walk: 'Mori_Walk', chat: 'Mori_Chat' },   // 喝茶、閱讀；黃昏打瞌睡
+    // 道具：掛在模型裡哪個節點。v3 匯出的 socket_tea／socket_book 位置被抵銷到腳底（偏移量剛好是骨頭位置的負值），
+    // 所以直接掛在它們的上層骨頭 tea_prop／book_prop（骨頭位置就是原本設計的掛點，動作也是動這兩根骨頭）
+    props: { teacup: { file: 'prop_mori_teacup', socket: 'tea_prop' },
+             saucer: { file: 'prop_mori_saucer', socket: 'tea_prop' },
+             book:   { file: 'prop_mori_book', socket: 'book_prop' } },
+    // 每個動作時道具在哪：hand＝掛點上、table＝小桌上（離桌子太遠就收起來）、hide＝收起來。沒列的動作用 default
+    propStates: { default:   { teacup: 'hand', saucer: 'hand', book: 'hide' },
+                  Mori_Read: { teacup: 'table', saucer: 'table', book: 'hand' },
+                  Mori_Doze: { teacup: 'table', saucer: 'table', book: 'hide' },
+                  Mori_Walk: { teacup: 'hide', saucer: 'hide', book: 'hide' } },
+    // 小桌：放在 Mori 家（停留點）旁邊的地上；at＝相對 Mori 家的位置（放大前的地圖座標，公尺），ry＝方向（度）
+    steam: { clip: 'Mori_Tea', prop: 'teacup', dy: 0.18 },   // 播這個動作時，這件道具上方冒蒸氣（dy＝離道具原點多高）
+    table: { file: 'prop_mori_table', at: [1.6, 0.4], ry: 0, near: 3 } },
+  char_pip:  { who: 'pip',  hz: 1.16, r: 0.60, clips: { idle: 'Pip_Idle', happy: 'Pip_Happy', wave: 'Pip_Wave',
+    busy: ['Pip_Knead', 'Pip_Wipe'], walk: 'Pip_CarryBread', chat: 'Pip_Chat' } },   // 揉麵、擦汗；走路時端麵包
+  char_vega: { who: 'vega', hz: 1.10, r: 0.63, clips: { idle: 'Vega_Idle', happy: 'Vega_Happy', wave: 'Vega_Wave',
+    busy: 'Vega_Look', night: ['Vega_Telescope', 'Vega_Point', 'Vega_Look'], walk: 'Vega_Walk', chat: 'Vega_Chat' } },   // 晚上操作望遠鏡、指向星空
+  char_juno: { who: 'juno', hz: 1.16, r: 0.61, clips: { idle: 'Juno_Idle', happy: 'Juno_Happy', wave: 'Juno_Wave',
+    busy: ['Juno_Paint', 'Juno_Admire', 'Juno_Think'], walk: 'Juno_Walk', chat: 'Juno_Chat' } },   // 畫畫、後退欣賞、思考
+  // Lulu 雙手捧星燈擋在臉前，表情往上移；她只在晚上出門，所以偷看放在 night 裡和發光輪流
+  char_lulu: { who: 'lulu', hz: 1.04, r: 0.56, face: { dy: 0.15 }, clips: { idle: 'Lulu_Idle', happy: 'Lulu_Happy', wave: 'Lulu_Wave',
+    busy: 'Lulu_Peek', greet: 'Lulu_Shy', night: ['Lulu_Glow', 'Lulu_Peek'], walk: 'Lulu_Walk', chat: 'Lulu_Chat' } },   // 害羞縮小、發光
+  // Pom 的 Hurry 是趕路的樣子，改成走路時播；有送信委託時找信、走到停留點急停
+  char_pom:  { who: 'pom',  hz: 1.14, r: 0.60, clips: { idle: 'Pom_Idle', happy: 'Pom_Happy', wave: 'Pom_Wave',
+    walk: 'Pom_Hurry', letter: 'Pom_Search', stop: 'Pom_Stop', chat: 'Pom_Chat' } },
 };
 
 /* ---------- 道具（啟動時全部先載入，之後到處複製來用） ---------- */
@@ -37,6 +63,8 @@ export const PROPS = [
   // 咖啡店裡
   'cafe_espresso', 'cafe_grinder', 'cafe_counter', 'cafe_topping_station', 'cafe_pastry_case', 'cafe_table', 'cafe_stool',
   'cafe_wall_shelf', 'cafe_chalkboard', 'cafe_sconce', 'cafe_open_sign', 'cafe_aframe_sign',
+  // 角色手上的道具
+  'prop_mori_teacup', 'prop_mori_saucer', 'prop_mori_book', 'prop_mori_table',
   // 托盤、杯子、配料、點心
   'prop_tray', 'prop_tray_mochi', 'prop_tray_mochi_single', 'cup_mochi_takeaway', 'cup_latte', 'cup_cocoa', 'cup_matcha',
   'top_foam', 'top_cinnamon', 'top_marshmallow', 'snack_croissant',

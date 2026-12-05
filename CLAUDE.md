@@ -25,8 +25,8 @@
 ## 角色與模型約定
 | 角色 | 遊戲 id | GLB | 動作名稱 | 頭中心高度 / 頭半徑 |
 | --- | --- | --- | --- | --- |
-| 主角 | player | char_player_v6.glb（預設）→ char_player_mochi.glb → char_player.glb（備援） | Idle, Float, Happy, Wave（v6 另有 Deliver） | 1.18 / 0.62（新版不用，表情位置自動量） |
-| Mori（噴泉邊的爺爺，戴帽子） | mori | char_mori.glb | Mori_Idle, Mori_Happy, Mori_Wave, Mori_Nod | 1.16 / 0.62 |
+| 主角 | player | char_player_v7.glb（預設）→ char_player_v6.glb → char_player_mochi.glb → char_player.glb（備援） | Idle, Float, Happy, Wave（v6／v7 另有 Deliver；v7 另有 Carry、Pickup） | 1.18 / 0.62（新版不用，表情位置自動量） |
+| Mori（噴泉邊的爺爺，戴眼鏡） | mori | char_mori_v3.glb（預設）→ char_mori_mochi.glb → char_mori.glb | Mori_Idle, Mori_Happy, Mori_Wave, Mori_Nod（v3 另有 Tea, Read, Doze, Walk, Chat） | 1.16 / 0.62 |
 | Pip（麵包店學徒） | pip | char_pip.glb | Pip_Idle, Pip_Happy, Pip_Wave, Pip_Knead | 1.16 / 0.60 |
 | Vega（高台上的觀星幽靈，原名 Null） | vega | char_vega.glb | Vega_Idle, Vega_Happy, Vega_Wave, Vega_Look | 1.10 / 0.63 |
 | Juno（畫家） | juno | char_juno.glb | Juno_Idle, Juno_Happy, Juno_Wave, Juno_Paint | 1.16 / 0.61 |
@@ -34,6 +34,8 @@
 | Pom（郵差） | pom | char_pom.glb | Pom_Idle, Pom_Happy, Pom_Wave, Pom_Hurry | 1.14 / 0.60 |
 
 - 新版麻糬角色：主角 v6（`char_player_v6.glb`，托盤掛點 `socket_tray`，在 `serve` 底下，送達時播 `Deliver`）、麻糬版主角（`char_player_mochi.glb`，掛點 `tray_anchor`）、六位居民 `char_<id>_mochi.glb`（腳本 `blender/mochi_residents.py`，動作名稱同舊版）。模型的臉是空白的，表情由遊戲畫：載入時 `mochiFace` 在模型自己的座標裡從正前方射一排水平線，找出圍巾／披肩上緣到帽子下緣之間露出的身體（材質名稱含 Mochi 或 Ivory），把表情貼在那段的下半部，貼片做成順著頭彎的弧面並照表面斜度傾斜，掛在 head 骨頭上；量不到就退回舊的平面貼法。個別微調寫在 model-config.js `CHARACTERS` 的 `face`（`dy` 上下移、`scale` 放大；Lulu 的手擋在臉前，`dy:0.15`）。模型裡有名稱含 mochi 的物件就算新版。`CHAR_INFO` 的 `files` 依序試新版、舊版（居民預設 `<key>_mochi`→`<key>`），都讀不到才用瀏覽器記住的檔案（IndexedDB 鍵不變）。主角有掛點就是新版托盤模式（`P.anchor`）。
+- 角色手上的道具（Mori v3：茶杯 `prop_mori_teacup`、茶托 `prop_mori_saucer`、書 `prop_mori_book`，加上放在家旁邊地上的小桌 `prop_mori_table`）：設定在 model-config.js 該角色的 `props`（檔名＋掛在哪個節點）、`propStates`（每個動作名稱對應每件道具 `hand` 拿在手上／`table` 放到小桌上／`hide` 藏起來；沒寫的用 `default`）、`table`（`at`＝相對家的位置，放大前座標）、`steam`（播哪個動作時哪件道具冒蒸氣）。`setupCharProps` 在角色模型與道具都載好後把道具複製掛上、擺小桌（桌面高度讀模型的 `tabletop_height`，有碰撞）；`charPropState` 只在動作換掉時切換狀態，`table` 要角色在桌子 `near` 公尺內才放桌上（否則藏起來），放桌上時整組量最低點貼齊桌面（茶托原點在上表面）；`propSteam` 冒蒸氣。注意：v3 模型裡的 `socket_tea`／`socket_book` 匯出時位移被抵銷到腳底，所以道具改掛在上層骨頭 `tea_prop`／`book_prop`（動作也是動這兩根骨頭）。道具模型缺檔時動作照常播。`check-models.mjs` 會檢查道具要掛的節點在不在模型裡。
+- 動作的播放時機（`clips` 的 key，名稱都在 model-config.js；陣列＝輪流播，每 8～14 秒換；模型沒有的自動跳過）：主角 `carry`（托盤有飲料且站著）、`pickup`（撿東西，一次）；居民由 `npcClip` 決定：`walk` 走路 → `chat` 閒聊（`faceT`）→ 有訂單 `idle` → `letter`（有送信委託）→ `night`（夜間營業、送完、`envT>0.8`）→ `busy`。一次性的：`greet`（今天第一次靠近，取代 wave，`metToday`）、`thanks`（`npcThanks`：完成委託、還失物；沒有就 happy）、`stop`（走到有停留時間的路點）。已預先設好但模型還沒有的動作：Pip_Wipe、Pip_CarryBread；Juno_Admire/Think；Lulu_Shy/Glow；Pom_Search/Stop（Pom_Hurry 改成走路時播）；Vega_Telescope/Point；各居民 `_Walk`、`_Chat`。`check-models.mjs` 會列出這份待做清單。
 - 單位公尺；Blender 正面 −Y，匯出後遊戲正面 +Z；原點在裙擺最低點中央；遊戲裡把模型抬高 0.32 m 讓它飄著。
 - 骨頭：root、body、head、skirt、arm.L、arm.R。
 - 模型臉部是空白的：表情（開心、眨眼、臉紅）由遊戲畫在一片貼圖上，掛在 head 骨頭前方。若改了 Blender 腳本的頭高或頭半徑，要同步改 model-config.js 的 `CHARACTERS`。
@@ -47,8 +49,8 @@
 - 文字泡泡、標籤、愛心等 Sprite 放在 `overlay` 場景，在主場景（含 GTAO）畫完後才疊上，避免黑框。
 - 建築與道具模型（「建築與道具模型」區塊，`swapBuilding`）：啟動時從 models/ 載入 `bld_*.glb` 與道具 GLB，載到就把程式畫的建築（`BLD`、`cafeShell`、`CRATES`、`BENCH`、`LAMP_G`）拿掉換成模型；缺檔就保留原樣。門窗、吊牌、風向標、觀星台的齒輪與望遠鏡（望遠鏡和舊版的圓頂只在晚上轉）交給 `movable.js`（`Parts`），擺放點的盆栽依季節換 `_ss`（春夏）／`_aw`（秋冬）。
 - 咖啡店擺設（`swapCafeInside`）：`cafe_*.glb`（櫃台、咖啡機、磨豆機、配料台、甜點櫃、桌椅、層架、黑板、壁燈、門口立牌、開店牌）載到就把 `CI` 裡對應的程式畫版本藏起來；地板高 0.15、櫃台檯面高約 1.31。咖啡機模型掛在 `machine` 群組下（點擊照舊），提示燈 `beacon` 移到機器頂上。開店牌模型的板子改掛在自己做的轉軸（`OPEN_SIGN.board`）上，照舊繞 y 軸轉半圈，正反面貼「準備中／營業中」。
-- 托盤：新版小泡時第一盤 `P.tray` 掛在 `P.g` 底下，每幀照 `tray_anchor` 的位置擺、保持水平（`followTrays`）；每盤放兩樣，分法由 `trayPlan` 決定：有點心時一杯飲料配一個點心（`snackOnTray`，可頌放大 0.75 倍）同一盤，其餘飲料兩杯一盤（例：3 杯＋1 點心 → 杯＋點心／杯＋杯）；只放一樣的盤子由 `trayLook` 換成單杯小木盤 `prop_tray_mochi_single`，東西置中。後面最多三盤 `P.extra`（5 杯＋2 點心要 4 盤）在身後依序跟著飄，有東西才出現；盤下薄荷綠光環、盤間小光點（`TRAY_DOTS`）。托盤外觀由 `dressTrays` 依模型換：新版用 `prop_tray_mochi`（承杯面在原點）＋外帶杯 `cup_mochi_takeaway`（高 0.346，兩杯在 x ±0.174），舊版用 `prop_tray`＋各飲料杯子。杯子由 `cupGroup` 做（杯底在 y=0）。`CARRY_G` 只在第一盤上方。
-- 小東西模型（`swapSmall`，道具載完後執行）：托盤外觀交給 `dressTrays`（程式畫的托盤記在 `P.trayBase`）、杯子 `cup_<飲料id>`（月光牛奶沒有模型，照舊畫）、配料 `TOP_GLB`（季節配料照舊畫一顆）；收集物 `ITEM_GLB`、委託物與事件失物 `SPECIAL_GLB` 由 `itemMesh`／`specialMesh` 先找模型（`glbItem`），模型載好前已放在地上的用 `reskinItems` 換掉；裝飾：燈串 `deco_string_lights` 依 `LIGHT_RUNS` 每段拉長轉向、星光石燈 `deco_star_lamp`、落葉花環 `deco_leaf_wreath`（改掛在門左邊 x=−1.6 的柱子上，原位置被藤蔓擋住）、羽毛風鈴 `deco_feather_chime`（整串搖）。手上帶著的事件失物、要送的信（`event_letter`）浮在托盤上方；點心在新版放在盤子上，只有舊版主角才浮在上方（`snack_croissant`，最多畫 2 個）（`CARRY_G`、`updateCarry`）。
+- 托盤：新版小泡時第一盤 `P.tray` 掛在 `P.g` 底下，每幀照 `tray_anchor` 的位置擺、保持水平（`followTrays`）；每盤放兩樣，分法由 `trayPlan` 決定：要送的信（`letterOnTray`，平放）和點心（`snackOnTray`，可頌放大 0.75 倍）各配一杯飲料同一盤，信先配；撿到的事件失物（`eventOnTray`，最長縮到約 0.8 m、可稍微超出盤子、底部貼盤面）自己佔最後一盤，用金邊盤，其餘飲料兩杯一盤（例：3 杯＋1 點心 → 杯＋點心／杯＋杯）；只放一樣的盤子由 `trayLook` 換成單杯小木盤 `prop_tray_mochi_single`，東西置中。後面最多四盤 `P.extra`（5 杯＋2 點心＋信＋失物要 5 盤）在身後依序跟著飄，有東西才出現；盤下薄荷綠光環、盤間小光點（`TRAY_DOTS`）。托盤外觀由 `dressTrays` 依模型換：新版用 `prop_tray_mochi`（承杯面在原點）＋外帶杯 `cup_mochi_takeaway`（高 0.346，兩杯在 x ±0.174），舊版用 `prop_tray`＋各飲料杯子。杯子由 `cupGroup` 做（杯底在 y=0）。`CARRY_G` 只在第一盤上方。
+- 小東西模型（`swapSmall`，道具載完後執行）：托盤外觀交給 `dressTrays`（程式畫的托盤記在 `P.trayBase`）、杯子 `cup_<飲料id>`（月光牛奶沒有模型，照舊畫）、配料 `TOP_GLB`（季節配料照舊畫一顆）；收集物 `ITEM_GLB`、委託物與事件失物 `SPECIAL_GLB` 由 `itemMesh`／`specialMesh` 先找模型（`glbItem`），模型載好前已放在地上的用 `reskinItems` 換掉；裝飾：燈串 `deco_string_lights` 依 `LIGHT_RUNS` 每段拉長轉向、星光石燈 `deco_star_lamp`、落葉花環 `deco_leaf_wreath`（改掛在門左邊 x=−1.6 的柱子上，原位置被藤蔓擋住）、羽毛風鈴 `deco_feather_chime`（整串搖）。事件失物、信、點心在新版放在盤子上（失物或信的狀態變了由 `updateCarry` 重畫托盤），只有舊版主角才浮在托盤上方（`snack_croissant`，最多畫 2 個）（`CARRY_G`、`updateCarry`）。
 - 外圈地標（`swapLandmarks`）：觀景台（`deck_boardwalk`＋`deck_lantern`、`deck_telescope`、長椅，放進 `DECK.g`，沿 +x 伸出）、燈塔（`landmark_lighthouse`，放進 `LH.g`，群組放大 1.35 倍，雲海和光暈留用程式畫的）、風車（`landmark_windmill`，葉片由 movable.js 轉）、池塘（`landmark_pond`，水面在 0，抬高 0.05 m 避免被地面蓋住）、花田（`field_patch_*` 每排 4 塊，共 6 排，見 `FIELD.rows`）、果園的 `crate_lemon` 與路牌 `sign_post`（字由 `signPost` 貼在板子正反面）、果園旁的小市集（`market_stall`＋木桶、麻袋）。程式畫的版本分組放在 `DECK.base/lamps/scope`、`LH.body`、`FIELD.g`、`POND.g`、`ORCH.crate/sign`，載到模型才拿掉。
 - 咖啡店模型放在 (0,0,−3)：一樓只換外殼，櫃台、咖啡機等店內擺設仍是程式畫的；後牆擺設（`cafeWallL/R`）往中間挪，避開模型後牆的窗。玩家進店時二樓整個淡出（`min:0`），一樓正面牆用 `splitFront` 切出來淡到 0.12。淡出設定在 `FADERS` 每項的 `zone`（額外觸發範圍）與 `min`（最低透明度）。
 - 地圖放大（`MS=1.2`，「地形與碰撞」區塊）：程式裡的座標都還是放大前的數字，擺放時經過 `M(x,z)`／`MP(list)` 換算；咖啡店整組不動。房子、高台＋樓梯、池塘、果園、花田、風車、觀景台用 `rigid(錨點x,錨點z,()=>{…})` 整塊移到「錨點 × MS」（塊內相對位置不變，碰撞、炊煙、淡出範圍一起移），其範圍列在 `RIGID`。樹、路燈、客人位置與路線、收集點、事件點、小地圖都經過 `M`；路面整片放大，`onPath` 用放大前的座標判斷。新增擺放東西時照放大前的座標寫，再套 `M` 或 `rigid`。
@@ -57,6 +59,8 @@
 - 避讓（`npcSteer`、`npcSeparate`、`playerVsNPC`）：客人走路時前方 2.2 m 內有人會往旁邊偏（迎面時都往自己右手邊閃）；中心距離小於 `NPC_GAP`（1.2 m）就每幀輕輕推開，走路的那位讓比較多，會推下高台或樓梯的不推；目的地被人站著時，被擋超過 1.2 秒就算到了（`blockT`）。主角離客人小於 `PLAYER_GAP`（1.05 m）會被推回，穿牆時可以穿過。
 - 天色（`ENVK`、`updateEnv`）：`envT` 跟著送貨進度（送了幾杯／今天總杯數）從 0 清晨走到 1 黃昏，夜間營業是 2。太陽位置在主迴圈依 `envT` 由東移到西；黃昏（`dusk`）時路燈與窗戶先亮一點；晴天清晨有薄霧。沒有真實時間的計時。
 - 存檔：localStorage `dl-save`（v5：愛心、升級、收集物、天數、客人進度，加上 `cur`＝今天進行到一半的狀態：訂單、托盤、委託進度、地上的東西、夜間營業、是否已打烊，由 `snapDay`／`restoreDay` 處理；每 5 秒與關頁時自動存。舊存檔沒有 `cur` 就重新開始那一天）；IndexedDB `dl-models`（手動載入過的 GLB）。
+- 沒人要的飲料（`drinkLeftovers`）：送完當天（或夜間營業）最後一杯約 1.3 秒後，托盤上剩下的飲料由小泡自己喝掉（播 Happy、冒蒸氣），杯數記在 `DAY.drank`，打烊小結多一行；讀回已送完的存檔時也會喝掉。
+- 咖啡簿（`renderBook`、`BOOK`）：翻頁式，每位居民一頁，上方名字書籤（顏色在 `BOOK_COL`）點了直接翻過去。電腦版（`bookSpread`：非觸控且寬度 ≥701）攤開兩面：左面資料＋小故事、右面委託的小故事；手機一次一面（`BOOK.half`），用「上一頁／下一頁」或左右滑動翻。樣式在 style.css 的 `.booktabs`、`.bookpages`、`.booknav`。
 - 打烊小結（`showDaySummary`）：燈串獎勵只在第一次顯示時發（`DAY.closed`、`DAY.bonus`）；在選夜間營業或下一天之前，其他面板都關掉時會自動回到畫面上。
 
 ## 已知尚未驗證
