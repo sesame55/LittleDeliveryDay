@@ -1749,7 +1749,7 @@ function drawMap(obj){
 // 每個角色的檔案、頭的位置、動作名稱、表情微調都寫在 model-config.js 的 CHARACTERS
 const CHAR_INFO=MC.CHARACTERS;
 Object.entries(CHAR_INFO).forEach(([k,v])=>{if(!v.files)v.files=[k+'_mochi',k];});   // 沒寫就是新版 → 舊版
-const ONE_SHOT=['happy','wave','thanks','deliver','greet','pickup','stop'];   // 播一次就停的動作（其他的重複播）
+const ONE_SHOT=['happy','wave','thanks','deliver','greet','pickup','stop','pause'];   // 播一次就停的動作（其他的重複播）
 let GLTFLoaderC=null;
 // 讀 GLB 的工具：models/ 裡的檔案用 meshopt 壓縮過（見 tools/compress-models.mjs），要配解壓縮器
 async function gltfLoader(){
@@ -1813,7 +1813,7 @@ function attachGLB(o,gltf,info){
 const BODY_MAT=/mochi|ivory|^body$/i;
 /* 角色手上的道具（model-config.js 的 props／propStates／table）：依目前播的動作，把道具掛到模型的掛點、放到小桌上或收起來。
    只在換動作時搬一次，不每幀重掛。道具模型還沒載好時先跳過，載好後（swapSmall）再補上 */
-function setupCharProps(o){const info=o.glbInfo,model=o.glbModel;if(!info||!info.props||!model||o.cprops&&o.cprops.model===model)return;
+function setupCharProps(o){const info=o.glbInfo,model=o.glbModel;if(!info||!model)return;setupStation(o);if(!info.props||o.cprops&&o.cprops.model===model)return;
   if(o.cprops)Object.values(o.cprops.items).forEach(it=>it.m.removeFromParent());
   const items={};
   for(const [k,c] of Object.entries(info.props)){const src=PROP_LIB[c.file],sock=model.getObjectByName(c.socket);if(!src||!sock)continue;
@@ -1825,6 +1825,34 @@ function setupCharProps(o){const info=o.glbInfo,model=o.glbModel;if(!info||!info
     const x=o.home[0]+T.at[0]*MS,z=o.home[2]+T.at[1]*MS,t=L.clone(true);t.position.set(x,heightAt(x,z),z);t.rotation.y=(T.ry||0)*DEG;scene.add(t);
     let th=0.66;L.traverse(q=>{if(q.userData.tabletop_height!=null)th=q.userData.tabletop_height;});
     addCol(x,z,0.35,0.35,th+0.1);o.ctable={g:t,top:new THREE.Vector3(x,t.position.y+th,z),near:T.near||3};}}
+/* 工作台（model-config.js 的 station，Pip 的揉麵桌）：固定擺在家旁邊的地上，桌上放麵糰、桌邊放碗。
+   角色在家（near 內）且主角不在身邊時面向桌子播 station.clip，別的地方忙碌改成站著；麵糰跟著手往下壓變扁 */
+function setupStation(o){const S=o.glbInfo&&o.glbInfo.station;if(!S||o.station||!PROP_LIB[S.file])return;
+  const a=(S.face||0)*DEG,fx=Math.sin(a),fz=Math.cos(a),rx=-fz,rz=fx;   // 面向的方向、右手邊方向
+  const put=(file,x,z,y)=>{const m=PROP_LIB[file].clone(true);m.traverse(q=>{q.userData.noPick=true;});m.position.set(x,y,z);m.rotation.y=a;scene.add(m);return m;};
+  const hx=o.home[0],hz=o.home[2],bx=hx+fx*S.ahead,bz=hz+fz*S.ahead,by=heightAt(bx,bz);
+  const bench=put(S.file,bx,bz,by);let top=0.675;PROP_LIB[S.file].traverse(q=>{if(q.userData.worktop_height!=null)top=q.userData.worktop_height;});
+  const bb=new THREE.Box3().setFromObject(bench);addCol(bx,bz,(bb.max.x-bb.min.x)/2,(bb.max.z-bb.min.z)/2,top+0.1);
+  const ty=by+top,st={g:bench,face:a,stand:[hx,hz],near:S.near||0.7,clip:S.clip,top:ty,sq:0,lo:null,hi:null};
+  if(S.dough&&PROP_LIB[S.dough.file]){const d=S.dough.ahead??S.ahead;st.dough=put(S.dough.file,hx+fx*d,hz+fz*d,ty);st.dough.rotation.y=a+0.4;st.squash=S.dough.squash||0.15;}
+  if(S.side&&PROP_LIB[S.side.file])st.bowl=put(S.side.file,bx+rx*S.side.side,bz+rz*S.side.side,ty);
+  o.station=st;}
+function atStation(n){const S=n.station;if(!S)return false;
+  return Math.hypot(n.pos[0]-S.stand[0],n.pos[2]-S.stand[1])<S.near&&Math.hypot(pos.x-n.pos[0],pos.z-n.pos[2])>2.8;}
+// 揉麵：手越往下，麵糰越扁（自動量手的最高、最低點，不用知道動作細節）
+const _hv=new THREE.Vector3();
+function stationTick(n,dt){const S=n.station;if(!S||!S.dough)return;
+  if(S.model!==n.glbModel){S.model=n.glbModel;S.hands=['socket_hand_L','socket_hand_R'].map(k=>S.model.getObjectByName(k)).filter(Boolean);}   // 換過模型就重新找手
+  const on=n.glb&&n.glb.cur&&n.glb.cur.getClip().name===S.clip&&S.hands.length;let t=0;
+  if(on){let y=0;S.hands.forEach(h=>{h.getWorldPosition(_hv);y+=_hv.y;});y/=S.hands.length;
+    S.lo=S.lo==null?y:Math.min(y,S.lo+dt*0.05);S.hi=S.hi==null?y:Math.max(y,S.hi-dt*0.05);
+    if(S.hi-S.lo>0.01)t=(S.hi-y)/(S.hi-S.lo);}else S.lo=S.hi=null;
+  S.sq+=(t-S.sq)*Math.min(1,dt*12);const k=S.squash*S.sq;S.dough.scale.set(1+k*0.6,1-k,1+k*0.6);}
+// 揉麵時每隔一段時間停下來擦汗（model-config.js 的 pause，播一次 clips.pause 再回去揉）
+function npcPause(n){const Z=n.glbInfo&&n.glbInfo.pause,g=n.glb;if(!Z||!g.acts.pause||g.lock)return;
+  if(g.cur&&g.cur.getClip().name===Z.during){const [a,b]=Z.every||[10,18];
+    if(!n.pauseAt)n.pauseAt=time+a+Math.random()*(b-a);else if(time>n.pauseAt){n.pauseAt=0;oneShot(n,'pause');}}
+  else n.pauseAt=0;}
 function charPropState(o){const C=o.cprops;if(!C||!o.glb)return;const name=o.glb.cur?o.glb.cur.getClip().name:'';if(name===C.clip)return;C.clip=name;
   const S=o.glbInfo.propStates||{},st={...(S.default||{}),...(S[name]||{})},tb=o.ctable;
   const nearT=tb&&Math.hypot(o.pos[0]-tb.top.x,o.pos[2]-tb.top.z)<tb.near;const onT=[];
@@ -1843,7 +1871,8 @@ function propSteam(o,dt){const C=o.cprops,S=o.glbInfo&&o.glbInfo.steam;if(!C||!S
   fx.push({o:m,t:0,life:1.2,vy:0.25+Math.random()*0.15,delay:0,grow:true,sc:0.3,op:0.35});}
 function playClip(o,k,force){
   const g=o.glb;if(!g)return;
-  if(g.vars[k]&&(g.curK!==k||time>g.varAt)){const L=g.vars[k],c=L.filter(a=>a!==g.acts[k]);   // 輪流播：每 8～14 秒換一個
+  if(g.vars[k]&&(g.curK!==k||k!=='walk'&&time>g.varAt)){   // 走路只在每段開始時換，避免走到一半手上的東西突然出現
+  const L=g.vars[k],c=L.filter(a=>a!==g.acts[k]);   // 輪流播：每 8～14 秒換一個
     if(g.curK===k||Math.random()<0.5)g.acts[k]=c[Math.floor(Math.random()*c.length)];g.varAt=time+8+Math.random()*6;}
   g.curK=k;
   const a=g.acts[k]||g.acts.idle;if(!a)return;
@@ -2081,7 +2110,7 @@ async function swapLandmarks(){
 /* ---------- 客人在小鎮裡走動 ---------- */
 const ROUTES={
   mori:[[4.9,9.6,6],[3.6,4.4,0],[0,3.0,0],[0,-1.8,6],[0,3.0,0],[-3.4,5.0,0],[-3.3,9.2,0],[-2,13.2,6],[0,11.3,0],[3.4,11.1,0],[13,13.7,0],[23.5,16.3,0],[29.16,20.17,9],[23.5,16.3,0],[13,13.7,0],[3.4,11.1,0]],
-  pip:[[-9.2,-2.6,6],[-7,-0.8,0],[-3,-0.8,0],[-1.3,1.6,0],[-1.2,4.3,5],[-1.3,1.6,0],[-3,-0.8,0],[-9.8,0.8,0],[-16,2.3,0],[-21.5,3.9,7],[-16,2.3,0],[-9.8,0.8,0]],
+  pip:[[-9.2,-2.6,12],[-7,-0.8,0],[-3,-0.8,0],[-1.3,1.6,0],[-1.2,4.3,5],[-1.3,1.6,0],[-3,-0.8,0],[-9.8,0.8,0],[-16,2.3,0],[-21.5,3.9,7],[-16,2.3,0],[-9.8,0.8,0]],
   vega:[[11.4,-10.6,7],[10.2,-10.2,0],[10.2,-13.8,6],[10.2,-10.2,0],[12,-9.5,0],[12,-3.8,5],[12,-9.5,0]],
   juno:[[-10.3,16.6,8],[-11.2,18.7,0],[-12,19.4,9],[-11.2,18.7,0],[-7.5,15.3,0],[-3.4,11.6,6],[-7.5,15.3,0]],
   lulu:[[11.0,5.0,8],[9.2,3.0,0],[8.7,1.6,6],[9.2,3.0,0],[10.2,7.6,7]],
@@ -2135,6 +2164,7 @@ function npcClip(n){const A=n.glb.acts;
   if(n.order)return 'idle';
   if(A.letter&&REQS.some(r=>!r.done&&r.type==='letter'))return 'letter';
   if(A.night&&(NIGHT.on||DAY.over||envT>0.8))return 'night';
+  if(n.station&&!atStation(n))return 'idle';   // 有工作台的（Pip）只在工作台揉麵
   return A.busy?'busy':'idle';}
 function npcMove(n,dt){
   const R=ROUTES[n.id];let face=null;
@@ -2151,6 +2181,7 @@ function npcMove(n,dt){
       else{const st=Math.min(d,(n.order?0.85:1.25)*(n.spd||1)*dt);const [vx,vz]=npcSteer(n,dx/d,dz/d);
         n.pos[0]+=vx*st;n.pos[2]+=vz*st;n.pos[1]=heightAt(n.pos[0],n.pos[2]);n.walking=true;face=Math.atan2(vx,vz);}}}
   if(face===null&&n.faceT>0){n.faceT-=dt;face=Math.atan2(n.faceTo[0]-n.pos[0],n.faceTo[1]-n.pos[2]);}   // 閒聊時看著對方
+  if(face===null&&!n.order&&atStation(n))face=n.station.face;   // 在工作台：看著桌子
   if(face===null&&pd<6)face=Math.atan2(pdx,pdz);
   if(face!==null){let da=face-n.g.rotation.y;da=Math.atan2(Math.sin(da),Math.cos(da));n.g.rotation.y+=da*Math.min(1,dt*(n.walking?6:3));}
   if(n.body&&!n.glb)n.body.rotation.x+=((n.walking?0.14:0)-n.body.rotation.x)*Math.min(1,dt*5);
@@ -2229,7 +2260,7 @@ function step(){
       // 主角靠近：今天第一次見面播 greet（Lulu 害羞縮小），之後揮手
       if(near<4.5&&!n.near){n.near=true;if(!n.glb.lock)oneShot(n,!n.metToday&&n.glb.acts.greet?'greet':'wave');n.metToday=true;}else if(near>6)n.near=false;
       if(!n.glb.lock)playClip(n,npcClip(n));
-      charPropState(n);propSteam(n,dt);
+      npcPause(n);charPropState(n);propSteam(n,dt);stationTick(n,dt);
       n.glb.mixer.update(dt);}
     else n.body.position.y=(n.float?n.float+Math.sin(time*2.2+n.pos[2])*0.08:0)+(n.joy>0?Math.abs(Math.sin(n.joy*9))*0.35:Math.sin(time*2+n.pos[0])*0.04);
     // 頭轉向玩家

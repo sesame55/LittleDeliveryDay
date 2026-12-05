@@ -38,8 +38,22 @@ export const CHARACTERS = {
     // 小桌：放在 Mori 家（停留點）旁邊的地上；at＝相對 Mori 家的位置（放大前的地圖座標，公尺），ry＝方向（度）
     steam: { clip: 'Mori_Tea', prop: 'teacup', dy: 0.18 },   // 播這個動作時，這件道具上方冒蒸氣（dy＝離道具原點多高）
     table: { file: 'prop_mori_table', at: [1.6, 0.4], ry: 0, near: 3 } },
-  char_pip:  { who: 'pip',  hz: 1.16, r: 0.60, clips: { idle: 'Pip_Idle', happy: 'Pip_Happy', wave: 'Pip_Wave',
-    busy: ['Pip_Knead', 'Pip_Wipe'], walk: 'Pip_CarryBread', chat: 'Pip_Chat' } },   // 揉麵、擦汗；走路時端麵包
+  // Pip v4：動作都是空手，道具由遊戲依動作掛上（規格見 blender/Pip_V4_MotionOnly.py 開頭）
+  char_pip:  { who: 'pip', files: ['char_pip_v4', 'char_pip_mochi', 'char_pip'], hz: 1.16, r: 0.60,
+    clips: { idle: 'Pip_Idle', happy: 'Pip_Happy', wave: 'Pip_Wave', busy: 'Pip_Knead', pause: 'Pip_Wipe',
+      walk: ['Pip_Walk', 'Pip_CarryBread'], chat: 'Pip_Chat' },   // 走路：每段路隨機空手或端麵包籃
+    props: { baguette: { file: 'prop_pip_baguette_v4', socket: 'socket_baguette' },
+             basket:   { file: 'prop_pip_breadbasket_v4', socket: 'socket_basket' },
+             towel:    { file: 'prop_pip_towel_v4', socket: 'socket_towel' } },
+    propStates: { default: { baguette: 'hide', basket: 'hide', towel: 'hide' },   // 揮手、聊天、開心、揉麵：手上不拿東西
+      Pip_Idle: { baguette: 'hand' }, Pip_CarryBread: { basket: 'hand' }, Pip_Wipe: { towel: 'hand' } },
+    // 工作台：固定擺在家門口（麵包店前）的地上。Pip 在家時面向它揉麵，別的地方不揉麵（busy 改成 idle）
+    // face＝站在家時面向的方向（度，0＝+z、90＝+x）；ahead＝桌子中心在前方幾公尺；dough＝麵糰在前方幾公尺（放桌面）；
+    // side＝碗放在桌面哪一側多遠（正＝Pip 的右手邊）；near＝離家多近算在工作台
+    station: { file: 'prop_pip_kneadingbench_v4', face: 150, ahead: 1.0, near: 0.7, clip: 'Pip_Knead',
+      dough: { file: 'prop_pip_dough_v4', ahead: 0.82, squash: 0.18 },
+      side:  { file: 'prop_pip_flourbowl_v4', side: 0.42 } },
+    pause: { during: 'Pip_Knead', every: [10, 18] } },   // 揉麵時每隔 10～18 秒停下來擦一次汗（clips.pause，播一次）
   char_vega: { who: 'vega', hz: 1.10, r: 0.63, clips: { idle: 'Vega_Idle', happy: 'Vega_Happy', wave: 'Vega_Wave',
     busy: 'Vega_Look', night: ['Vega_Telescope', 'Vega_Point', 'Vega_Look'], walk: 'Vega_Walk', chat: 'Vega_Chat' } },   // 晚上操作望遠鏡、指向星空
   char_juno: { who: 'juno', hz: 1.16, r: 0.61, clips: { idle: 'Juno_Idle', happy: 'Juno_Happy', wave: 'Juno_Wave',
@@ -65,6 +79,7 @@ export const PROPS = [
   'cafe_wall_shelf', 'cafe_chalkboard', 'cafe_sconce', 'cafe_open_sign', 'cafe_aframe_sign',
   // 角色手上的道具
   'prop_mori_teacup', 'prop_mori_saucer', 'prop_mori_book', 'prop_mori_table',
+  'prop_pip_baguette_v4', 'prop_pip_breadbasket_v4', 'prop_pip_towel_v4', 'prop_pip_kneadingbench_v4', 'prop_pip_dough_v4', 'prop_pip_flourbowl_v4',
   // 托盤、杯子、配料、點心
   'prop_tray', 'prop_tray_mochi', 'prop_tray_mochi_single', 'cup_mochi_takeaway', 'cup_latte', 'cup_cocoa', 'cup_matcha',
   'top_foam', 'top_cinnamon', 'top_marshmallow', 'snack_croissant',

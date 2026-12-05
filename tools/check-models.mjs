@@ -53,6 +53,7 @@ L.field.kinds.forEach(k => say(L.field.prefix + k, 'LANDMARKS'));
 for (const c of Object.values(MC.CHARACTERS)) {
   Object.values(c.props || {}).forEach(p => say(p.file, 'CHARACTERS 的 props'));
   if (c.table) say(c.table.file, 'CHARACTERS 的 table');
+  if (c.station) [c.station.file, c.station.dough && c.station.dough.file, c.station.side && c.station.side.file].forEach(f => say(f, 'CHARACTERS 的 station'));
 }
 
 const have = new Set(fs.readdirSync(DIR).filter(f => f.endsWith('.glb')).map(f => f.slice(0, -4)));
