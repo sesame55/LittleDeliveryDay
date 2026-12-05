@@ -1,0 +1,115 @@
+// 模型設定：models/ 裡每個 GLB 給誰用、放在哪裡。
+// 只放純資料（檔名、位置、大小），不放程式；index.html 用 import 取用，tools/check-models.mjs 也讀這份清單來檢查 models/。
+//
+// 常見的改法：
+// - 從 Blender 重新匯出同名檔案 → 不用改這裡，雙擊 compress-models.bat 後重新整理遊戲就好。
+// - 新增一個道具 → 把檔名（不含 .glb）加進 PROPS；要擺在哪裡則需要請 Claude 接上。
+// - 微調位置 → 改下面的數字。座標單位是公尺：x 往右、y 往上、z 往鏡頭方向（往前）。
+//   ry 是左右轉幾度（正值往左轉）。
+// 改完可以執行 node tools/check-models.mjs（或雙擊 compress-models.bat）看看有沒有缺檔或打錯檔名。
+
+/* ---------- 角色 ---------- */
+// files：依序試的檔案（新版優先，舊版備援）；沒寫就是 <key>_mochi → <key>
+// hz／r：舊版模型的頭中心高度與頭半徑（貼表情用；頭中心＝head 骨頭高度＋0.12）
+// clips：遊戲裡的動作 → 模型裡的動作名稱
+// face：新版模型表情位置的微調（dy＝上下移幾公尺，scale＝放大倍數）
+export const CHARACTERS = {
+  char_player: { who: 'player', files: ['char_player_v6', 'char_player_mochi', 'char_player'], hz: 1.18, r: 0.62,
+    anchor: ['tray_anchor', 'socket_tray'],   // 主角的托盤掛點名稱（麻糬版、v6）
+    clips: { idle: 'Idle', move: 'Float', happy: 'Happy', wave: 'Wave', deliver: 'Deliver' } },
+  char_mori: { who: 'mori', hz: 1.16, r: 0.62, clips: { idle: 'Mori_Idle', happy: 'Mori_Happy', wave: 'Mori_Wave', thanks: 'Mori_Nod' } },
+  char_pip:  { who: 'pip',  hz: 1.16, r: 0.60, clips: { idle: 'Pip_Idle', happy: 'Pip_Happy', wave: 'Pip_Wave', busy: 'Pip_Knead' } },
+  char_vega: { who: 'vega', hz: 1.10, r: 0.63, clips: { idle: 'Vega_Idle', happy: 'Vega_Happy', wave: 'Vega_Wave', busy: 'Vega_Look' } },
+  char_juno: { who: 'juno', hz: 1.16, r: 0.61, clips: { idle: 'Juno_Idle', happy: 'Juno_Happy', wave: 'Juno_Wave', busy: 'Juno_Paint' } },
+  // Lulu 雙手捧星燈擋在臉前，表情往上移
+  char_lulu: { who: 'lulu', hz: 1.04, r: 0.56, face: { dy: 0.15 }, clips: { idle: 'Lulu_Idle', happy: 'Lulu_Happy', wave: 'Lulu_Wave', busy: 'Lulu_Peek' } },
+  char_pom:  { who: 'pom',  hz: 1.14, r: 0.60, clips: { idle: 'Pom_Idle', happy: 'Pom_Happy', wave: 'Pom_Wave', busy: 'Pom_Hurry' } },
+};
+
+/* ---------- 道具（啟動時全部先載入，之後到處複製來用） ---------- */
+export const PROPS = [
+  // 建築擺放點用的盆栽、籃子、木箱（盆栽 _ss 春夏、_aw 秋冬）
+  'pot_flower_ss', 'pot_flower_aw', 'pot_lavender_ss', 'pot_lavender_aw', 'pot_trailing_ss', 'pot_trailing_aw',
+  'pot_lemon', 'pot_olive', 'pot_shrub', 'basket_bread', 'basket_baguette', 'crate', 'crate_bread', 'parcels',
+  // 廣場與外圈
+  'bench', 'lantern_post', 'barrel', 'barrel_small', 'sack', 'market_stall', 'crate_lemon', 'sign_post', 'deck_lantern', 'deck_telescope',
+  'field_patch_lav', 'field_patch_pink', 'field_patch_white', 'field_patch_yellow',
+  // 咖啡店裡
+  'cafe_espresso', 'cafe_grinder', 'cafe_counter', 'cafe_topping_station', 'cafe_pastry_case', 'cafe_table', 'cafe_stool',
+  'cafe_wall_shelf', 'cafe_chalkboard', 'cafe_sconce', 'cafe_open_sign', 'cafe_aframe_sign',
+  // 托盤、杯子、配料、點心
+  'prop_tray', 'prop_tray_mochi', 'prop_tray_mochi_single', 'cup_mochi_takeaway', 'cup_latte', 'cup_cocoa', 'cup_matcha',
+  'top_foam', 'top_cinnamon', 'top_marshmallow', 'snack_croissant',
+  // 收集物、委託物、事件失物
+  'item_leaf', 'item_feather', 'item_glowstone', 'item_meteor', 'item_dew', 'item_lemon', 'item_bloom', 'item_shell',
+  'event_pigeon', 'event_hat', 'event_scope', 'event_bird', 'event_letter',
+  // 裝飾
+  'deco_string_lights', 'deco_star_lamp', 'deco_leaf_wreath', 'deco_feather_chime',
+];
+
+// 晚上會發光的道具（模型裡名稱 Glow_ 開頭的材質晚上更亮）
+export const GLOW_PROPS = ['item_dew', 'item_glowstone', 'item_meteor', 'event_scope', 'deco_feather_chime', 'deco_star_lamp', 'deco_string_lights'];
+
+// 遊戲裡的東西 → 模型檔名
+export const TOP_MODELS = { foam: 'top_foam', cinna: 'top_cinnamon', mallow: 'top_marshmallow' };   // 配料（季節配料沒有模型，照舊畫一顆）
+export const ITEM_MODELS = { leaf: 'item_leaf', feather: 'item_feather', stone: 'item_glowstone', meteor: 'item_meteor' };   // 收集物
+export const SPECIAL_MODELS = { dew: 'item_dew', lemon: 'item_lemon', bloom: 'item_bloom', shell: 'item_shell',   // 委託物與事件失物
+  pigeon: 'event_pigeon', hat: 'event_hat', scope: 'event_scope', bird: 'event_bird', letter: 'event_letter' };
+
+/* ---------- 托盤與杯子 ---------- */
+export const TRAY = {
+  mochi: 'prop_tray_mochi', single: 'prop_tray_mochi_single', old: 'prop_tray',   // 新版雙杯盤、新版單杯小木盤、舊版托盤
+  cup: 'cup_mochi_takeaway', cupHeight: 0.346, cupX: 0.174,                       // 外帶杯高度、兩杯左右各離中心多遠
+  oldCupHeight: 0.48, oldCupScale: 0.9,                                            // 舊版各飲料杯子 cup_<飲料id> 的高度與縮放
+};
+
+/* ---------- 建築（一棟一棟載入；缺檔就保留程式畫的） ---------- */
+// at：取代哪一棟程式畫的建築（位置、方向照舊）；pos：直接指定位置 [x, y, z]；ry：方向（度）
+// smoke：煙囪口在模型裡的位置（炊煙從這裡冒）
+export const BUILDINGS = [
+  { file: 'bld_cafe', pos: [0, 0, -3], ry: 0 },         // 咖啡店一樓：原點在正面邊緣中央
+  { file: 'bld_cafe_upper', pos: [0, 0, -3], ry: 0 },   // 咖啡店二樓與屋頂（玩家進店時淡出）
+  { file: 'bld_bakery', at: 'bakery', smoke: [-1.75, 5.4, -0.75] },
+  { file: 'bld_mori_house', at: 'mori' },
+  { file: 'bld_juno_studio', at: 'juno' },
+  { file: 'bld_lulu_house', at: 'lulu' },
+  { file: 'bld_post_office', at: 'post' },
+  { file: 'bld_vega_observatory', at: 'vega' },
+];
+
+/* ---------- 咖啡店裡的擺設（座標是咖啡店自己的座標；地板高 0.15、櫃台檯面高 1.31） ---------- */
+export const CAFE_INSIDE = {
+  counter:  { file: 'cafe_counter', pos: [0, 0.15, -7.6] },
+  pastry:   { file: 'cafe_pastry_case', pos: [-2.6, 1.31, -7.6] },
+  grinder:  { file: 'cafe_grinder', pos: [1.75, 1.31, -7.75] },
+  tops:     { file: 'cafe_topping_station', pos: [2.7, 1.31, -7.7] },
+  table:    { file: 'cafe_table', pos: [2.6, 0.15, -4.9] },
+  stools:   { file: 'cafe_stool', list: [{ pos: [3.6, 0.15, -4.9], ry: -90 }, { pos: [1.6, 0.15, -4.9], ry: 90 }] },
+  sconce:   { file: 'cafe_sconce', list: [{ pos: [-4.3, 2.7, -9.7] }, { pos: [4.3, 2.7, -9.7] }] },
+  shelf:    { file: 'cafe_wall_shelf', pos: [-2.4, 1.45, -9.7] },   // 掛在後牆左半（cafeWallL）
+  chalk:    { file: 'cafe_chalkboard', pos: [2.6, 1.2, -9.7] },     // 掛在後牆右半（cafeWallR）；板面在模型高度 0.2～1.1
+  espresso: { file: 'cafe_espresso', pos: [0, 0.01, 0.1], beaconY: 2.31 },   // 咖啡機（放在可點的機器群組裡）；beaconY＝提示燈高度
+  aframe:   { file: 'cafe_aframe_sign', tilt: -0.22 },                       // 門口立牌：前面那片板子往後斜（弧度）
+  openSign: { file: 'cafe_open_sign', flip: 'cafe_open_sign_flip0', pivot: [0.35, 1.495, 0], flipY: 1.661 },   // 開店牌：板子繞 pivot 轉半圈
+};
+
+/* ---------- 裝飾 ---------- */
+export const DECO = {
+  stringLights: { file: 'deco_string_lights', length: 10 },                 // 模型是沿 +x 長 10 m 的一段，依每段長度拉長
+  starLamp:     { file: 'deco_star_lamp' },                                 // 廣場四角的星光石燈
+  wreath:       { file: 'deco_leaf_wreath', pos: [-1.6, 1.78, -3.04], scale: 0.72 },   // 落葉花環，掛在咖啡店門左邊的柱子上
+  chime:        { file: 'deco_feather_chime', y: 0.2 },                     // 羽毛風鈴，從頂端往下掛
+};
+
+/* ---------- 外圈地標 ---------- */
+export const LANDMARKS = {
+  deck:       { file: 'deck_boardwalk', lantern: 'deck_lantern', telescope: 'deck_telescope', bench: 'bench' },   // 觀景台
+  lighthouse: { file: 'landmark_lighthouse' },
+  windmill:   { file: 'landmark_windmill' },
+  pond:       { file: 'landmark_pond', offset: [-3, 0.05, -25.3] },   // 水面在高度 0，抬高 5 公分免得被地面蓋住
+  field:      { prefix: 'field_patch_', kinds: ['lav', 'pink', 'yellow', 'white'], x: -12, dx: [-3.9, -1.3, 1.3, 3.9] },   // 花田：每排 4 塊花圃
+  lemonCrate: { file: 'crate_lemon', offset: [-22.6, 0, 4.6], ry: 11.5 },   // 果園的檸檬箱
+  orchardSign: { offset: [-20.4, 2.5], ry: 90 },                           // 果園路牌（sign_post）
+  market:     { file: 'market_stall', at: [-16.5, 6.2], ry: 180,           // 果園旁的小市集（at 是放大前的地圖座標）
+    extras: [{ file: 'crate_lemon', pos: [0.2, 0, 1.05], ry: 5.7 }, { file: 'barrel', pos: [1.75, 0, 0.1] }, { file: 'sack', pos: [-1.7, 0, 0.25], ry: 34.4 }] },
+};

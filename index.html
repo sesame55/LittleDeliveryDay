@@ -129,6 +129,8 @@ import * as THREE from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import * as Parts from './movable.js';
 import {DRINKS,DK,TOPS,LIKES,STORIES,BIRTH,STORY_AT,LINES,SEASONS,WEATHER,ITEMN,HOME_NAME,ARRIVALS,SECRETS,REQ_STORY_AT,REQ_STORIES,SPECIALS,PAIR_TALK} from './data.js';   // 文字與設定資料（台詞、故事、季節…）
+import * as MC from './model-config.js';   // 模型設定：檔名清單、角色資料、各模型的擺放位置
+const DEG=Math.PI/180;   // 設定檔的角度用「度」，乘上 DEG 換成程式用的弧度
 let PP=null;
 try{
   const [a,b,c,d]=await Promise.all([import('three/addons/postprocessing/EffectComposer.js'),import('three/addons/postprocessing/RenderPass.js'),import('three/addons/postprocessing/GTAOPass.js'),import('three/addons/postprocessing/OutputPass.js')]);
@@ -937,13 +939,13 @@ const INV={leaf:0,feather:0,stone:0,meteor:0};
 const cupG={body:new THREE.CylinderGeometry(0.13,0.105,0.34,18),band:new THREE.CylinderGeometry(0.134,0.123,0.1,18),lid:new THREE.CylinderGeometry(0.14,0.14,0.05,18),top:new THREE.CylinderGeometry(0.06,0.1,0.04,12)};
 function slots(n){const cols=n<=4?2:3,out=[];for(let r=0;r<2;r++)for(let c=0;c<cols;c++)out.push([(c-(cols-1)/2)*(cols===2?0.54:0.34),(r-0.5)*0.32]);return out;}
 let cupMeshes=[];
-const TOP_GLB={foam:'top_foam',cinna:'top_cinnamon',mallow:'top_marshmallow'};   // 配料模型（季節配料沒有模型，照舊畫一顆）
+const TOP_GLB=MC.TOP_MODELS,TR=MC.TRAY;   // 配料模型（季節配料沒有模型，照舊畫一顆）；托盤與杯子的模型設定
 const wispG=new THREE.SphereGeometry(0.07,8,6),topG=new THREE.SphereGeometry(0.1,12,8);
 // 一杯飲料（杯底在 y=0）：新版小泡用外帶杯，舊版用各飲料的杯子模型，都沒有就用程式畫的
 function cupGroup(c,mochi){const g=new THREE.Group();let wy;
-  const key=mochi&&PROP_LIB.cup_mochi_takeaway?'cup_mochi_takeaway':PROP_LIB['cup_'+c.d]?'cup_'+c.d:null;
-  if(key){const take=key==='cup_mochi_takeaway',tall=take?0.346:0.48*0.9;   // 外帶杯高 0.346，舊杯子模型高 0.48（縮成 0.9 倍）
-    const m=PROP_LIB[key].clone(true);if(!take)m.scale.setScalar(0.9);g.add(m);wy=tall+0.06;
+  const key=mochi&&PROP_LIB[TR.cup]?TR.cup:PROP_LIB['cup_'+c.d]?'cup_'+c.d:null;
+  if(key){const take=key===TR.cup,tall=take?TR.cupHeight:TR.oldCupHeight*TR.oldCupScale;   // 外帶杯高 0.346，舊杯子模型高 0.48（縮成 0.9 倍）
+    const m=PROP_LIB[key].clone(true);if(!take)m.scale.setScalar(TR.oldCupScale);g.add(m);wy=tall+0.06;
     const tm=c.top&&PROP_LIB[TOP_GLB[c.top]];
     if(tm){const t=tm.clone(true);t.scale.setScalar(0.9);t.position.y=tall-0.02;g.add(t);wy+=0.08;}
     else if(c.top){const t=mesh(topG,mat(new THREE.Color(TOPS[c.top].col).getHex(),0.7),0,tall,0,g);t.scale.set(1.1,0.7,1.1);wy+=0.06;}}
@@ -952,29 +954,41 @@ function cupGroup(c,mochi){const g=new THREE.Group();let wy;
     if(c.top){const t=mesh(topG,mat(new THREE.Color(TOPS[c.top].col).getHex(),0.7),0,0.26,0,q);t.scale.set(1.1,0.7,1.1);}else mesh(cupG.top,mat(0xefe4d2,0.6),0,0.23,0,q);}
   const w=new THREE.Mesh(wispG,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.35,depthWrite:false}));w.position.y=wy;w.userData.noPick=true;g.add(w);c.wisp=w;c.wy=wy;
   return g;}
-// 新版小泡：每盤兩杯（容量 3、4、5 杯 → 2＋1、2＋2、2＋2＋1），第二、三盤有杯子才出現；舊版：全部放在同一個托盤
+// 新版小泡每盤放兩樣：有點心時一杯飲料配一個點心同一盤，其餘飲料兩杯一盤（剩一樣就用單杯小木盤）。
+// 回傳每一盤放什麼：數字＝tray 裡第幾杯，'snack'＝點心。例：3 杯＋1 點心 → [[0,'snack'],[1,2]]
+function trayPlan(){const out=[];let d=0,s=snacks;
+  while(s>0&&d<tray.length){out.push([d++,'snack']);s--;}
+  while(d<tray.length){out.push(d+1<tray.length?[d,d+1]:[d]);d+=2;}
+  while(s>0){out.push(s>1?['snack','snack']:['snack']);s-=2;}
+  return out;}
+// 盤子上的點心（可頌）：底部在盤面上
+function snackOnTray(){let g=glbItem('snack_croissant');
+  if(g)g.scale.setScalar(0.75);else{g=new THREE.Group();croissant(g,0,0.08,0,0.4);}
+  g.rotation.y=0.5;g.userData.noPick=true;return g;}
+// 新版小泡：照 trayPlan 分盤，第二盤以後有東西才出現；舊版：全部放在同一個托盤，點心浮在上方
 function renderTray(){
   cupMeshes.forEach(c=>c.removeFromParent());cupMeshes=[];const mochi=!!P.anchor,SL=slots(cap);
-  tray.forEach((c,i)=>{const g=cupGroup(c,mochi);
-    if(mochi){const k=Math.floor(i/2),pair=tray.length>k*2+1;g.position.set(pair?(i%2?0.174:-0.174):0,0,0);(k?P.extra[k-1]:P.tray).add(g);}
-    else{g.position.set(SL[i][0],-0.03,SL[i][1]);P.tray.add(g);}
-    cupMeshes.push(g);});
-  P.extra.forEach((t,k)=>{const on=mochi&&tray.length>(k+1)*2;if(on&&!t.visible)t.userData.init=false;t.visible=on;});
-  if(mochi)[P.tray,...P.extra].forEach((t,k)=>trayLook(t,Math.min(2,Math.max(0,tray.length-k*2))));
+  if(!mochi)tray.forEach((c,i)=>{const g=cupGroup(c,false);g.position.set(SL[i][0],-0.03,SL[i][1]);P.tray.add(g);cupMeshes.push(g);});
+  else{const plates=trayPlan(),all=[P.tray,...P.extra];
+    plates.forEach((p,k)=>p.forEach((it,j)=>{
+      const g=it==='snack'?snackOnTray():cupGroup(tray[it],true);
+      g.position.set(p.length===2?(j?TR.cupX:-TR.cupX):0,0,0);all[k].add(g);cupMeshes.push(g);}));
+    P.extra.forEach((t,k)=>{const on=plates.length>k+1;if(on&&!t.visible)t.userData.init=false;t.visible=on;});
+    all.forEach((t,k)=>trayLook(t,plates[k]?plates[k].length:0));}
   $('trayHud').innerHTML=tray.map(c=>`<span class="cup"><span class="dot" style="background:${DRINKS[c.d].band}"></span>${DRINKS[c.d].name}${c.top?`<small>＋${TOPS[c.top].name}</small>`:''}</span>`).join('')+
     `<span class="cup empty">托盤 ${tray.length}/${cap}</span>`+(snackMax?`<span class="cup empty">點心 ${snacks}/${snackMax}</span>`:'');}
 
 /* 新版小泡的漂浮托盤：第一盤照模型的 tray_anchor 擺在身前，第二、三盤在身後依序跟著飄；盤下有薄荷綠光環，盤與盤之間有小光點 */
 const MINT=0x9fe6cf,haloG=new THREE.TorusGeometry(0.5,0.018,8,40),dotG=new THREE.SphereGeometry(0.035,8,6);
-P.extra=[1,2].map(()=>{const t=new THREE.Group();t.visible=false;t.userData.noPick=true;scene.add(t);return t;});
-const TRAY_DOTS=[...Array(6)].map(()=>{const d=new THREE.Mesh(dotG,new THREE.MeshBasicMaterial({color:MINT,transparent:true,opacity:0.8,depthWrite:false}));d.visible=false;d.userData.noPick=true;scene.add(d);return d;});
+P.extra=[1,2,3].map(()=>{const t=new THREE.Group();t.visible=false;t.userData.noPick=true;scene.add(t);return t;});
+const TRAY_DOTS=[...Array(9)].map(()=>{const d=new THREE.Mesh(dotG,new THREE.MeshBasicMaterial({color:MINT,transparent:true,opacity:0.8,depthWrite:false}));d.visible=false;d.userData.noPick=true;scene.add(d);return d;});
 let trayDeco=[];
 function trayHalo(t){const m=new THREE.Mesh(haloG,new THREE.MeshBasicMaterial({color:MINT,transparent:true,opacity:0.45,depthWrite:false}));m.rotation.x=Math.PI/2;m.position.y=-0.15;m.userData.noPick=true;m.userData.halo=true;t.add(m);return m;}
 // 依目前的主角模型換托盤外觀：新版用金邊圓托盤 prop_tray_mochi（承杯面在原點），舊版用 prop_tray；都沒有就用程式畫的
 function dressTrays(){
   trayDeco.forEach(o=>o.removeFromParent());trayDeco=[];
-  const mochi=!!P.anchor,lib=mochi&&PROP_LIB.prop_tray_mochi?'prop_tray_mochi':PROP_LIB.prop_tray?'prop_tray':null;
-  const y=lib==='prop_tray_mochi'?0:mochi?-0.07:-0.105;
+  const mochi=!!P.anchor,lib=mochi&&PROP_LIB[TR.mochi]?TR.mochi:PROP_LIB[TR.old]?TR.old:null;
+  const y=lib===TR.mochi?0:mochi?-0.07:-0.105;
   P.trayBase.forEach(o=>{o.visible=!lib;});
   [P.tray,...P.extra].forEach(t=>{t.userData.look=null;t.userData.lookM=null;});
   const keep=(t,m)=>{trayDeco.push(m);t.userData.look=lib;t.userData.lookM=m;};
@@ -982,10 +996,10 @@ function dressTrays(){
   if(mochi){trayDeco.push(trayHalo(P.tray));
     P.extra.forEach(t=>{if(lib)keep(t,putProp(lib,0,y,0,0,t));else trayDeco.push(cyl(0.45,0.45,0.05,C.wood,0,-0.03,0,t,24));trayDeco.push(trayHalo(t));t.userData.init=false;});}}
 // 新版托盤外觀依這一盤的杯數換：一杯用單杯小木盤（prop_tray_mochi_single），空盤和兩杯用金邊盤；承杯面都在高度 0
-function trayLook(t,n){const want=n===1&&PROP_LIB.prop_tray_mochi_single?'prop_tray_mochi_single':PROP_LIB.prop_tray_mochi?'prop_tray_mochi':null;
+function trayLook(t,n){const want=n===1&&PROP_LIB[TR.single]?TR.single:PROP_LIB[TR.mochi]?TR.mochi:null;
   if(!want||t.userData.look===want)return;const old=t.userData.lookM;if(old){old.removeFromParent();trayDeco=trayDeco.filter(o=>o!==old);}
   const m=putProp(want,0,0,0,0,t);trayDeco.push(m);t.userData.look=want;t.userData.lookM=m;
-  t.children.forEach(o=>{if(o.userData.halo)o.scale.setScalar(want==='prop_tray_mochi_single'?0.62:1);});}
+  t.children.forEach(o=>{if(o.userData.halo)o.scale.setScalar(want===TR.single?0.62:1);});}
 const _tv=new THREE.Vector3(),_tw=new THREE.Vector3(),_tp=[];
 function followTrays(dt,time){
   P.g.updateMatrixWorld(true);P.anchor.getWorldPosition(_tv);P.g.worldToLocal(_tv);
@@ -1006,7 +1020,7 @@ function followTrays(dt,time){
 const CARRY_G=new THREE.Group();CARRY_G.userData.noPick=true;CARRY_G.position.set(0,0.95,0);P.tray.add(CARRY_G);let carryKey=null;
 function updateCarry(){const list=[];if(CARRY)list.push(CARRY.kind);
   if(REQS.some(r=>!r.done&&r.type==='letter'&&r.stage===1))list.push('letter');
-  for(let i=0;i<Math.min(snacks,2);i++)list.push('snack');
+  if(!P.anchor)for(let i=0;i<Math.min(snacks,2);i++)list.push('snack');   // 新版小泡的點心放在盤子上（renderTray）
   const key=list.join(',');if(key===carryKey)return;carryKey=key;CARRY_G.clear();
   list.forEach((k,i)=>{let g;
     if(k==='snack'){g=glbItem('snack_croissant');if(!g){g=new THREE.Group();croissant(g,0,0.08,0,0.35);}else g.scale.setScalar(0.6);}
@@ -1287,8 +1301,7 @@ const IN_SPOTS=MP([[-13.5,-3,0],[-12,12.5,0],[14.5,5,0],[-2,16.5,0],[13.3,-13.6,
 const starTex=canvasTex(64,64,(g)=>{const r=g.createRadialGradient(32,32,0,32,32,30);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(0.3,'rgba(180,240,235,.8)');r.addColorStop(1,'rgba(180,240,235,0)');g.fillStyle=r;g.beginPath();
   for(let i=0;i<8;i++){const a=i/8*Math.PI*2,rr=i%2?8:30;g.lineTo(32+Math.cos(a)*rr,32+Math.sin(a)*rr);}g.fill();});
 // 收集物、委託物、事件失物的模型（有模型就用，沒有就用下面程式畫的）
-const ITEM_GLB={leaf:'item_leaf',feather:'item_feather',stone:'item_glowstone',meteor:'item_meteor'};
-const SPECIAL_GLB={dew:'item_dew',lemon:'item_lemon',bloom:'item_bloom',shell:'item_shell',pigeon:'event_pigeon',hat:'event_hat',scope:'event_scope',bird:'event_bird',letter:'event_letter'};
+const ITEM_GLB=MC.ITEM_MODELS,SPECIAL_GLB=MC.SPECIAL_MODELS;   // 收集物、委託物與事件失物的模型（見 model-config.js）
 function glbItem(name){const L=name&&PROP_LIB[name];if(!L)return null;const g=new THREE.Group();g.add(L.clone(true));g.traverse(o=>{o.userData.noPick=true;if(o.isMesh)o.castShadow=false;});return g;}
 // 模型載好之前就放在地上的東西，換成模型
 function reskinItems(){ITEMS.forEach(it=>{const g=it.type==='special'?specialMesh(it.kind):itemMesh(it.type);g.position.copy(it.g.position);g.rotation.copy(it.g.rotation);scene.remove(it.g);scene.add(g);it.g=g;});}
@@ -1676,19 +1689,9 @@ function drawMap(obj){
 
 
 /* ---------- 載入 Blender 匯出的 GLB 模型 ---------- */
-// 每個角色：頭中心高度與頭半徑（和 Blender 腳本的參數一致，用來把表情貼在臉上）、動作名稱
-const CHAR_INFO={
-  // files：依序試的檔案（新版優先，舊版備援）。主角 v6 → 麻糬版 → 原版；居民麻糬版 → 原版
-  char_player:{who:'player',files:['char_player_v6','char_player_mochi','char_player'],hz:1.18,r:0.62,clips:{idle:'Idle',move:'Float',happy:'Happy',wave:'Wave',deliver:'Deliver'}},
-  char_mori:{who:'mori',hz:1.16,r:0.62,clips:{idle:'Mori_Idle',happy:'Mori_Happy',wave:'Mori_Wave',thanks:'Mori_Nod'}},
-  char_pip:{who:'pip',hz:1.16,r:0.60,clips:{idle:'Pip_Idle',happy:'Pip_Happy',wave:'Pip_Wave',busy:'Pip_Knead'}},
-  char_vega:{who:'vega',hz:1.10,r:0.63,clips:{idle:'Vega_Idle',happy:'Vega_Happy',wave:'Vega_Wave',busy:'Vega_Look'}},
-  // 後來加入的三位居民（頭中心＝head 骨頭高度＋0.12，半徑由模型量出）
-  // face：新版模型表情位置的微調（dy＝上下移幾公尺，scale＝放大倍數）；Lulu 雙手捧星燈擋在臉前，臉往上移
-  char_juno:{who:'juno',hz:1.16,r:0.61,clips:{idle:'Juno_Idle',happy:'Juno_Happy',wave:'Juno_Wave',busy:'Juno_Paint'}},
-  char_lulu:{who:'lulu',hz:1.04,r:0.56,face:{dy:0.15},clips:{idle:'Lulu_Idle',happy:'Lulu_Happy',wave:'Lulu_Wave',busy:'Lulu_Peek'}},
-  char_pom:{who:'pom',hz:1.14,r:0.60,clips:{idle:'Pom_Idle',happy:'Pom_Happy',wave:'Pom_Wave',busy:'Pom_Hurry'}}};
-Object.entries(CHAR_INFO).forEach(([k,v])=>{if(!v.files)v.files=[k+'_mochi',k];});
+// 每個角色的檔案、頭的位置、動作名稱、表情微調都寫在 model-config.js 的 CHARACTERS
+const CHAR_INFO=MC.CHARACTERS;
+Object.entries(CHAR_INFO).forEach(([k,v])=>{if(!v.files)v.files=[k+'_mochi',k];});   // 沒寫就是新版 → 舊版
 const ONE_SHOT=['happy','wave','thanks','deliver'];
 let GLTFLoaderC=null;
 // 讀 GLB 的工具：models/ 裡的檔案用 meshopt 壓縮過（見 tools/compress-models.mjs），要配解壓縮器
@@ -1724,7 +1727,7 @@ function attachGLB(o,gltf,info){
   model.updateMatrixWorld(true);
   const holder=new THREE.Object3D();holder.position.set(0,info.hz,0);model.add(holder);holder.updateMatrixWorld(true);
   // 主角的托盤掛點：麻糬版叫 tray_anchor，v6 叫 socket_tray
-  const anchor=o===P?(model.getObjectByName('tray_anchor')||model.getObjectByName('socket_tray')):null;
+  const anchor=o===P?(info.anchor||[]).map(n=>model.getObjectByName(n)).find(Boolean)||null:null;
   // 新版（麻糬版、v6）模型臉是空白的：依模型的頭型量出臉的位置再貼表情（mochiFace）。模型裡有名稱含 mochi 的物件就算新版
   let mochi=!!anchor;model.traverse(c=>{if(/mochi/i.test(c.name))mochi=true;});
   const fopt={eye:'#2c2a36',blush:true,...(info.face||{})};
@@ -1785,16 +1788,7 @@ $('modelFile').addEventListener('change',async e=>{
 // 有檔案就把程式畫的建築換成模型；缺檔或載入失敗就保留原本的樣子。
 // 建築的門、百葉窗、吊牌、風向標、觀星塔圓頂由 movable.js 負責；擺放點放上獨立的道具 GLB（盆栽依季節換 _ss／_aw）。
 Parts.init(THREE);
-const PROP_FILES=['pot_flower_ss','pot_flower_aw','pot_lavender_ss','pot_lavender_aw','pot_trailing_ss','pot_trailing_aw',
-  'pot_lemon','pot_olive','pot_shrub','basket_bread','basket_baguette','crate','crate_bread','parcels','bench','lantern_post',
-  'barrel','barrel_small','sack','market_stall','crate_lemon','sign_post','deck_lantern','deck_telescope',
-  'field_patch_lav','field_patch_pink','field_patch_white','field_patch_yellow',
-  'cafe_espresso','cafe_grinder','cafe_counter','cafe_topping_station','cafe_pastry_case','cafe_table','cafe_stool',
-  'cafe_wall_shelf','cafe_chalkboard','cafe_sconce','cafe_open_sign','cafe_aframe_sign',
-  'prop_tray','prop_tray_mochi','prop_tray_mochi_single','cup_mochi_takeaway','cup_latte','cup_cocoa','cup_matcha','top_foam','top_cinnamon','top_marshmallow','snack_croissant',
-  'item_leaf','item_feather','item_glowstone','item_meteor','item_dew','item_lemon','item_bloom','item_shell',
-  'event_pigeon','event_hat','event_scope','event_bird','event_letter',
-  'deco_string_lights','deco_star_lamp','deco_leaf_wreath','deco_feather_chime'];
+const PROP_FILES=MC.PROPS;   // 道具清單在 model-config.js
 function seasonKey(){return CLOCK.season>=2?'aw':'ss';}   // 春夏 ss、秋冬 aw
 async function fetchGLTF(name){
   const ld=await gltfLoader();
@@ -1873,10 +1867,10 @@ const inCafe=v=>Math.abs(v.x)<5.4&&v.z<-2.7&&v.z>-10.4;   // 玩家在咖啡店�
     LAMP_G.forEach(L=>{const m=PROP_LIB.lantern_post.clone(true);m.position.set(L.x,0,L.z);m.rotation.y=Math.atan2(-L.x,-L.z);scene.add(m);L.g.removeFromParent();});}
   // 廣場長椅（模型的座位朝 +Z，原本的長椅朝 −Z，所以轉半圈）
   if(PROP_LIB.bench){const m=PROP_LIB.bench.clone(true);m.position.copy(BENCH.g.position);m.rotation.y=BENCH.g.rotation.y+Math.PI;m.scale.setScalar(1.2);scene.add(m);BENCH.g.removeFromParent();}
-  // 2. 建築（一棟一棟載，檔案比較大）
-  const jobs=[
+  // 2. 建築（一棟一棟載，檔案比較大）。檔名、位置在 model-config.js 的 BUILDINGS；這裡只放各棟額外要做的事
+  const BLD_HOOKS={
     // 咖啡店一樓：原點在正面邊緣中央，放在 z=−3，後牆內側剛好在 −9.7（原本後牆上的擺設不會陷進牆裡）
-    ['bld_cafe',null,{pos:[0,0,-3],ry:0,fade:false},r=>{
+    bld_cafe:[{fade:false},r=>{
       cafeShell.removeFromParent();
       cafeWallL.position.x=1.5;cafeWallR.position.x=-1.0;   // 模型的後牆在 x=±3 有窗，把招牌、杯架、黑板往中間挪
       [-1.6,1.6].forEach(x=>addCol(x,-3.15,0.42,0.25,3.6));  // 拱門之間的柱子
@@ -1886,18 +1880,15 @@ const inCafe=v=>Math.abs(v.x)<5.4&&v.z<-2.7&&v.z>-10.4;   // 玩家在咖啡店�
       addFader(front);Object.assign(FADERS.at(-1),{zone:inCafe,min:0.12});addGlow(FADERS.at(-1).mats);}],
     // 咖啡店二樓與屋頂：玩家走進店裡就淡出；點擊會穿過它，才點得到店裡的東西
     // 二樓好幾層牆疊在一起，半透明還是會擋住，所以進店時整個淡到看不見（min:0）
-    ['bld_cafe_upper',null,{pos:[0,0,-3],ry:0,noPick:true,zone:inCafe,min:0,
+    bld_cafe_upper:[{noPick:true,zone:inCafe,min:0,
       before:r=>sign(['小小儀式咖啡'],640,196,'#f4ecdc','#4b3d30',96,1.46,0.44,0,4.47,0.1,0,r)}],
-    ['bld_bakery',BLD.bakery,{},r=>{CRATES.g.removeFromParent();CRATES.col.h=-1;
-      const c=r.localToWorld(new THREE.Vector3(-1.75,5.4,-0.75));SMOKE.forEach(s=>s.o.copy(c));}],   // 炊煙改從模型的煙囪冒出  // 模型門口自己有一箱麵包
-    ['bld_mori_house',BLD.mori],
-    ['bld_juno_studio',BLD.juno],
-    ['bld_lulu_house',BLD.lulu],
-    ['bld_post_office',BLD.post],
-    ['bld_vega_observatory',BLD.vega]];
-  for(const [name,b,opt,after] of jobs){
-    try{const r=await swapBuilding(b,name,opt||{});if(r&&after)after(r);}
-    catch(e){console.warn('建築模型',name,e);}}
+    bld_bakery:[{},r=>{CRATES.g.removeFromParent();CRATES.col.h=-1;}]};   // 模型門口自己有一箱麵包
+  for(const c of MC.BUILDINGS){const [opt,after]=BLD_HOOKS[c.file]||[];
+    try{const o={...(opt||{})};if(c.pos)o.pos=c.pos;if(c.ry!=null)o.ry=c.ry*DEG;
+      const r=await swapBuilding(c.at?BLD[c.at]:null,c.file,o);if(!r)continue;
+      if(after)after(r);
+      if(c.smoke){const p=r.localToWorld(new THREE.Vector3(...c.smoke));SMOKE.forEach(s=>s.o.copy(p));}}   // 炊煙改從模型的煙囪冒出
+    catch(e){console.warn('建築模型',c.file,e);}}
   // 3. 外圈的地標與場景物件（缺檔就保留程式畫的）
   try{await swapLandmarks();}catch(e){console.warn('地標模型',e);}
 })();
@@ -1907,44 +1898,44 @@ function putProp(name,x,y,z,ry=0,parent=scene,shadow=true){const L=PROP_LIB[name
   const m=L.clone(true);m.position.set(x,y,z);m.rotation.y=ry;if(!shadow)m.traverse(o=>{if(o.isMesh)o.castShadow=false;});parent.add(m);return m;}
 // 托盤、杯子、收集物、裝飾換成模型；缺哪個就保留哪個程式畫的
 function swapSmall(){
-  ['item_dew','item_glowstone','item_meteor','event_scope','deco_feather_chime','deco_star_lamp','deco_string_lights'].forEach(n=>{if(PROP_LIB[n])addGlow(matsOf(PROP_LIB[n]));});
+  MC.GLOW_PROPS.forEach(n=>{if(PROP_LIB[n])addGlow(matsOf(PROP_LIB[n]));});
   dressTrays();
-  // 燈串：模型是沿 +x 長 10 m 的一段，依每段的長度拉長、轉向
-  if(PROP_LIB.deco_string_lights){lightsGroup.children.forEach(o=>o.visible=false);
-    LIGHT_RUNS.forEach(([a,b])=>{const dx=b[0]-a[0],dz=b[2]-a[2];const m=putProp('deco_string_lights',a[0],a[1],a[2],-Math.atan2(dz,dx),lightsGroup,false);m.scale.x=Math.hypot(dx,dz)/10;});}
+  const D=MC.DECO;
+  // 燈串：模型是沿 +x 的一段（長度見設定檔），依每段的長度拉長、轉向
+  if(PROP_LIB[D.stringLights.file]){lightsGroup.children.forEach(o=>o.visible=false);
+    LIGHT_RUNS.forEach(([a,b])=>{const dx=b[0]-a[0],dz=b[2]-a[2];const m=putProp(D.stringLights.file,a[0],a[1],a[2],-Math.atan2(dz,dx),lightsGroup,false);m.scale.x=Math.hypot(dx,dz)/D.stringLights.length;});}
   // 星光石燈（廣場四角）
-  if(PROP_LIB.deco_star_lamp){const pts=stoneLamps.children.filter(o=>!o.userData.spin).map(o=>o.position.clone());stoneLamps.children.forEach(o=>o.visible=false);
-    pts.forEach(p=>putProp('deco_star_lamp',p.x,0,p.z,Math.atan2(-p.x,-p.z),stoneLamps));}
+  if(PROP_LIB[D.starLamp.file]){const pts=stoneLamps.children.filter(o=>!o.userData.spin).map(o=>o.position.clone());stoneLamps.children.forEach(o=>o.visible=false);
+    pts.forEach(p=>putProp(D.starLamp.file,p.x,0,p.z,Math.atan2(-p.x,-p.z),stoneLamps));}
   // 落葉花環：模型背面在 z≈0；原本的位置被模型轉角柱子的藤蔓擋住，改掛在門左邊的柱子上
-  if(PROP_LIB.deco_leaf_wreath){wreath.children.forEach(o=>o.visible=false);wreath.position.set(-1.6,1.78,-3.04);wreath.scale.setScalar(0.72);putProp('deco_leaf_wreath',0,0,0,0,wreath,false);}
+  if(PROP_LIB[D.wreath.file]){wreath.children.forEach(o=>o.visible=false);wreath.position.set(...D.wreath.pos);wreath.scale.setScalar(D.wreath.scale);putProp(D.wreath.file,0,0,0,0,wreath,false);}
   // 羽毛風鈴：模型從頂端往下掛，整串一起搖
-  if(PROP_LIB.deco_feather_chime){chime3.children.forEach(o=>o.visible=false);const m=putProp('deco_feather_chime',0,0.2,0,0,chime3,false);chime3.userData.fe=[m];}
+  if(PROP_LIB[D.chime.file]){chime3.children.forEach(o=>o.visible=false);const m=putProp(D.chime.file,0,D.chime.y,0,0,chime3,false);chime3.userData.fe=[m];}
   reskinItems();renderTray();carryKey=null;}
-// 咖啡店裡的擺設換成模型（地板高 0.15、櫃台檯面高約 1.31）；缺哪個就保留哪個程式畫的
-function swapCafeInside(){const F=0.15,TOP=1.31;
-  const swap=(key,name,x,y,z,ry=0,parent=cafe)=>{const m=putProp(name,x,y,z,ry,parent);if(m&&CI[key])CI[key].visible=false;return m;};
-  swap('counter','cafe_counter',0,F,-7.6);
-  swap('pastry','cafe_pastry_case',-2.6,TOP,-7.6);
-  swap('grinder','cafe_grinder',1.75,TOP,-7.75);
-  swap('tops','cafe_topping_station',2.7,TOP,-7.7);
-  swap('table','cafe_table',2.6,F,-4.9);
-  if(PROP_LIB.cafe_stool){[[3.6,-Math.PI/2],[1.6,Math.PI/2]].forEach(([x,r])=>putProp('cafe_stool',x,F,-4.9,r,cafe));CI.stools.visible=false;}
-  if(PROP_LIB.cafe_sconce){addGlow(matsOf(PROP_LIB.cafe_sconce),LAMP_M);[-4.3,4.3].forEach(x=>putProp('cafe_sconce',x,2.7,-9.7,0,cafe));CI.sconce.visible=false;}
-  swap('shelf','cafe_wall_shelf',-2.4,1.45,-9.7,0,cafeWallL);
+// 咖啡店裡的擺設換成模型（位置在 model-config.js 的 CAFE_INSIDE）；缺哪個就保留哪個程式畫的
+function swapCafeInside(){const CF=MC.CAFE_INSIDE;
+  // key＝CI 裡對應的程式畫版本；有模型就把它藏起來
+  const swap=(key,parent=cafe)=>{const c=CF[key];const m=putProp(c.file,...c.pos,(c.ry||0)*DEG,parent);if(m&&CI[key])CI[key].visible=false;return m;};
+  const swapList=key=>{const c=CF[key];if(!PROP_LIB[c.file])return false;c.list.forEach(p=>putProp(c.file,...p.pos,(p.ry||0)*DEG,cafe));CI[key].visible=false;return true;};
+  ['counter','pastry','grinder','tops','table'].forEach(k=>swap(k));
+  swapList('stools');
+  if(PROP_LIB[CF.sconce.file]){addGlow(matsOf(PROP_LIB[CF.sconce.file]),LAMP_M);swapList('sconce');}
+  swap('shelf',cafeWallL);
   // 黑板：板面在模型高度 0.2～1.1，右下角本來就有畫，字寫在左上，背景透明
-  {const m=swap('chalk','cafe_chalkboard',2.6,1.2,-9.7,0,cafeWallR);
+  {const m=swap('chalk',cafeWallR);
    if(m){const t=sign(['今日推薦','燕麥拿鐵'],256,180,'rgba(0,0,0,0)','#f3ead8',46,0.62,0.44,-0.22,0.82,0.095,0,m);t.material.transparent=true;}}
   // 咖啡機：放在檯面上；要沖咖啡時閃的提示燈移到機器頂上
-  if(putProp('cafe_espresso',0,TOP-1.3,0.1,0,machine)){machBody.visible=false;beacon.position.y=TOP-1.3+2.3;}
-  // 門口的立牌：前面那片板子往後斜約 0.22，字貼在上面
-  if(PROP_LIB.cafe_aframe_sign){const g=CI.aframe;g.children.slice().forEach(o=>o.visible=false);putProp('cafe_aframe_sign',0,0,0,0,g);
-    const t=sign(['咖啡','往這裡'],256,320,'#2f3b33','#f3ead8',60,0.62,0.78,0,0.7,0.175,0,g);t.rotation.x=-0.22;}
+  if(putProp(CF.espresso.file,...CF.espresso.pos,0,machine)){machBody.visible=false;beacon.position.y=CF.espresso.beaconY;}
+  // 門口的立牌：前面那片板子往後斜，字貼在上面
+  if(PROP_LIB[CF.aframe.file]){const g=CI.aframe;g.children.slice().forEach(o=>o.visible=false);putProp(CF.aframe.file,0,0,0,0,g);
+    const t=sign(['咖啡','往這裡'],256,320,'#2f3b33','#f3ead8',60,0.62,0.78,0,0.7,0.175,0,g);t.rotation.x=CF.aframe.tilt;}
   // 開店牌：模型的板子掛在柱子右邊；改成繞板子中心轉半圈（和原本一樣），正面「準備中」、背面「營業中」
-  if(PROP_LIB.cafe_open_sign){const m=putProp('cafe_open_sign',0,0,0,0,signG);
+  const OS=CF.openSign;
+  if(PROP_LIB[OS.file]){const m=putProp(OS.file,0,0,0,0,signG);
     signG.children.forEach(o=>{if(o!==m)o.visible=false;});
-    const flip=m.getObjectByName('cafe_open_sign_flip0');
-    const piv=new THREE.Group();piv.position.set(0.35,1.495,0);m.add(piv);
-    if(flip){piv.add(flip);flip.position.set(0,1.661-1.495,0);}
+    const flip=m.getObjectByName(OS.flip);
+    const piv=new THREE.Group();piv.position.set(...OS.pivot);m.add(piv);
+    if(flip){piv.add(flip);flip.position.set(0,OS.flipY-OS.pivot[1],0);}
     const face=(txt,c,b,z,r)=>{const f=new THREE.Mesh(new THREE.PlaneGeometry(0.5,0.28),new THREE.MeshStandardMaterial({map:textTex([txt],256,144,'#f4ecdc',c,64,b),roughness:0.9}));f.position.set(0,0,z);f.rotation.y=r;piv.add(f);};
     face('準備中','#8a6242','#c9b28c',0.045,0);face('營業中','#5f8466','#8fae92',-0.045,Math.PI);
     piv.rotation.y=OPEN_SIGN.board.rotation.y;OPEN_SIGN.board=piv;}
@@ -1957,31 +1948,33 @@ function signPost(text,x,z,ry,parent=scene){const m=putProp('sign_post',x,0,z,ry
 const _v3=new THREE.Vector3();
 async function swapLandmarks(){
   // 觀景台：木棧道、兩盞燈籠、望遠鏡、長椅、入口路牌
-  const deck=await swapBuilding(null,'deck_boardwalk',{pos:[0,0,0],ry:0,fade:false});
+  const L=MC.LANDMARKS;   // 檔名與位置在 model-config.js
+  const deck=await swapBuilding(null,L.deck.file,{pos:[0,0,0],ry:0,fade:false});
   if(deck){DECK.g.add(deck);DECK.base.removeFromParent();}
-  if(PROP_LIB.deck_lantern){addGlow(matsOf(PROP_LIB.deck_lantern),LAMP_M);
-    [DECK.hw,-DECK.hw].forEach(v=>putProp('deck_lantern',DECK.len-0.15,0.08,v,0,DECK.g));DECK.lamps.removeFromParent();}
-  if(putProp('deck_telescope',DECK.len-0.9,0.08,0,Math.PI/2,DECK.g))DECK.scope.removeFromParent();
-  if(putProp('bench',DECK.bench.position.x,0.08,0,DECK.bench.rotation.y+Math.PI,DECK.g))DECK.bench.removeFromParent();
+  if(PROP_LIB[L.deck.lantern]){addGlow(matsOf(PROP_LIB[L.deck.lantern]),LAMP_M);
+    [DECK.hw,-DECK.hw].forEach(v=>putProp(L.deck.lantern,DECK.len-0.15,0.08,v,0,DECK.g));DECK.lamps.removeFromParent();}
+  if(putProp(L.deck.telescope,DECK.len-0.9,0.08,0,Math.PI/2,DECK.g))DECK.scope.removeFromParent();
+  if(putProp(L.deck.bench,DECK.bench.position.x,0.08,0,DECK.bench.rotation.y+Math.PI,DECK.g))DECK.bench.removeFromParent();
   {const [sx,sz,ry]=DECK.signAt;if(signPost('雲邊觀景台',sx,sz,ry))DECK.sign.forEach(o=>o.removeFromParent());}
   // 遠方的燈塔：換掉本體，雲海和光暈留著（燈塔群組本身放大 1.35 倍）
-  const lh=await swapBuilding(null,'landmark_lighthouse',{pos:[0,0,0],ry:0,fade:false,noPick:true});
+  const lh=await swapBuilding(null,L.lighthouse.file,{pos:[0,0,0],ry:0,fade:false,noPick:true});
   if(lh){LH.g.add(lh);LH.body.removeFromParent();lh.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false;}});}
   // 風車：位置方向照舊；葉片由 movable.js 轉（模型門口自己有推車、木桶和麻袋）
-  if(await swapBuilding(MILL,'landmark_windmill',{}))MILL.blades=null;
+  if(await swapBuilding(MILL,L.windmill.file,{}))MILL.blades=null;
   // 池塘：模型的水面在高度 0，和地面一樣高會被地面蓋住，所以抬高 5 公分
-  {const c=POND.g.position;await swapBuilding(POND,'landmark_pond',{pos:[c.x-3,0.05,c.z-25.3],ry:0,fade:false});}
+  {const c=POND.g.position,d=L.pond.offset;await swapBuilding(POND,L.pond.file,{pos:[c.x+d[0],d[1],c.z+d[2]],ry:0,fade:false});}
   // 花田：每排 4 塊花圃（每塊 2.6 m 長），左右交錯翻面看起來比較自然
-  if(['lav','pink','yellow','white'].every(k=>PROP_LIB['field_patch_'+k])){const fg=new THREE.Group();fg.position.copy(FIELD.g.position);scene.add(fg);
-    FIELD.rows.forEach(([z,k],ri)=>[-3.9,-1.3,1.3,3.9].forEach((dx,i)=>putProp('field_patch_'+k,-12+dx,0,z,(ri+i)%2?Math.PI:0,fg,false)));
+  const FL=L.field;
+  if(FL.kinds.every(k=>PROP_LIB[FL.prefix+k])){const fg=new THREE.Group();fg.position.copy(FIELD.g.position);scene.add(fg);
+    FIELD.rows.forEach(([z,k],ri)=>FL.dx.forEach((dx,i)=>putProp(FL.prefix+k,FL.x+dx,0,z,(ri+i)%2?Math.PI:0,fg,false)));
     FIELD.g.removeFromParent();FIELD.g=fg;}
   // 檸檬果園：檸檬箱、路牌
-  {const o=ORCH.crate.position;if(putProp('crate_lemon',o.x-22.6,0,o.z+4.6,0.2))ORCH.crate.removeFromParent();}
-  {const o=ORCH.sign.position;if(signPost('檸檬果園',o.x-20.4,o.z+2.5,Math.PI/2))ORCH.sign.removeFromParent();}
+  {const o=ORCH.crate.position,c=L.lemonCrate;if(putProp(c.file,o.x+c.offset[0],c.offset[1],o.z+c.offset[2],c.ry*DEG))ORCH.crate.removeFromParent();}
+  {const o=ORCH.sign.position,c=L.orchardSign;if(signPost('檸檬果園',o.x+c.offset[0],o.z+c.offset[1],c.ry*DEG))ORCH.sign.removeFromParent();}
   // 果園旁的小市集：賣檸檬的攤位，旁邊放木桶和麻袋
-  {const [x,z]=M(-16.5,6.2);const st=putProp('market_stall',x,0,z,Math.PI);
+  {const c=L.market,[x,z]=M(...c.at);const st=putProp(c.file,x,0,z,c.ry*DEG);
    if(st){addCol(x,z,1.2,0.6,2.6);
-     [['crate_lemon',0.2,1.05,0.1],['barrel',1.75,0.1,0],['sack',-1.7,0.25,0.6]].forEach(([n,lx,lz,r])=>{const m=putProp(n,lx,0,lz,r,st);if(m){m.getWorldPosition(_v3);addCol(_v3.x,_v3.z,0.32,0.32,0.8);}});}}
+     c.extras.forEach(e=>{const m=putProp(e.file,...e.pos,(e.ry||0)*DEG,st);if(m){m.getWorldPosition(_v3);addCol(_v3.x,_v3.z,0.32,0.32,0.8);}});}}
 }
 
 
@@ -2008,6 +2001,32 @@ function npcChat(dt){chatCD-=dt;if(chatCD>0)return;
     const [la,lb]=pick(T);PAIR_CD[key]=time+90;chatCD=20;
     for(const [n,o] of [[a,b],[b,a]]){n.wait=Math.max(n.wait||0,6);n.faceTo=[o.pos[0],o.pos[2]];n.faceT=6;}
     say(a,la,4.4);setTimeout(()=>say(b,lb,3.8),1700);return;}}
+/* 避讓：客人之間、客人和主角之間不重疊 */
+const NPC_GAP=1.2,PLAYER_GAP=1.05;   // 兩位客人中心最近距離；主角和客人中心最近距離（公尺）
+const npcNear=(n,o)=>o!==n&&npcOut(o)&&Math.abs(o.pos[1]-n.pos[1])<0.6;
+// 走路方向微調：前方 2.2 公尺內有人，就往旁邊偏（迎面時兩人都往自己的右手邊閃，像路上的行人一樣錯身）
+function npcSteer(n,vx,vz){let sx=0,sz=0;const rx=-vz,rz=vx;   // (rx,rz)＝右手邊
+  for(const o of NPCS){if(!npcNear(n,o))continue;
+    const ox=o.pos[0]-n.pos[0],oz=o.pos[2]-n.pos[2],od=Math.hypot(ox,oz);if(od>2.2||od<1e-3)continue;
+    const ahead=(ox*vx+oz*vz)/od;if(ahead<0.2)continue;
+    const lat=(ox*rx+oz*rz)/od,side=lat>0.15?-1:1;   // 對方在右邊就往左閃，其他情況往右閃
+    const k=(1-od/2.2)*ahead*1.6;sx+=rx*side*k;sz+=rz*side*k;}
+  const x=vx+sx,z=vz+sz,l=Math.hypot(x,z)||1;return [x/l,z/l];}
+// 每幀最後把靠太近的客人輕輕推開；正在走的那位讓比較多，站著等的幾乎不動
+function npcSeparate(dt){
+  NPCS.forEach(n=>{n.blocked=false;});
+  for(let i=0;i<NPCS.length;i++)for(let j=i+1;j<NPCS.length;j++){const a=NPCS[i],b=NPCS[j];if(!npcOut(a)||!npcNear(a,b))continue;
+    let dx=b.pos[0]-a.pos[0],dz=b.pos[2]-a.pos[2],d=Math.hypot(dx,dz);if(d>=NPC_GAP)continue;
+    if(d<1e-3){dx=1;dz=0;d=1;}a.blocked=b.blocked=true;
+    const push=Math.min(NPC_GAP-d,dt*2.5),wa=a.walking===b.walking?0.5:a.walking?0.85:0.15;
+    for(const [n,s,w] of [[a,-1,wa],[b,1,1-wa]]){
+      const nx=n.pos[0]+dx/d*push*w*s,nz=n.pos[2]+dz/d*push*w*s,h=heightAt(nx,nz);
+      if(Math.abs(h-n.pos[1])<0.3){n.pos[0]=nx;n.pos[2]=nz;n.pos[1]=h;npcSync(n);}}}   // 會掉下高台、樓梯的就不推
+  NPCS.forEach(n=>{n.blockT=n.blocked&&n.walking?(n.blockT||0)+dt:0;});}
+// 主角走進客人身上時推回來（穿牆時可以穿過客人）
+function playerVsNPC(p){for(const n of NPCS){if(!npcOut(n)||Math.abs(p.y-n.pos[1])>1.2)continue;
+  const dx=p.x-n.pos[0],dz=p.z-n.pos[2],d=Math.hypot(dx,dz);if(d>=PLAYER_GAP)continue;
+  if(d<1e-3){p.x+=PLAYER_GAP;continue;}p.x=n.pos[0]+dx/d*PLAYER_GAP;p.z=n.pos[2]+dz/d*PLAYER_GAP;}}
 function npcMove(n,dt){
   const R=ROUTES[n.id];let face=null;
   const pdx=pos.x-n.pos[0],pdz=pos.z-n.pos[2],pd=Math.hypot(pdx,pdz);
@@ -2017,8 +2036,10 @@ function npcMove(n,dt){
   if(R&&!stay){
     if(n.wait>0)n.wait-=dt*(n.order?2.5:1);
     else{const t=R[n.ri],dx=t[0]-n.pos[0],dz=t[1]-n.pos[2],d=Math.hypot(dx,dz);
-      if(d<0.06){n.wait=t[2]?t[2]*(0.7+Math.random()*0.6):0;n.ri=(n.ri+1)%R.length;}
-      else{const st=Math.min(d,(n.order?0.85:1.25)*(n.spd||1)*dt);n.pos[0]+=dx/d*st;n.pos[2]+=dz/d*st;n.pos[1]=heightAt(n.pos[0],n.pos[2]);n.walking=true;face=Math.atan2(dx,dz);}}}
+      // 目的地被別的客人站著時，走到旁邊一段時間就算到了，不會一直擠
+      if(d<0.06||(n.blockT>1.2&&d<NPC_GAP*1.4)){n.wait=t[2]?t[2]*(0.7+Math.random()*0.6):0;n.ri=(n.ri+1)%R.length;n.blockT=0;}
+      else{const st=Math.min(d,(n.order?0.85:1.25)*(n.spd||1)*dt);const [vx,vz]=npcSteer(n,dx/d,dz/d);
+        n.pos[0]+=vx*st;n.pos[2]+=vz*st;n.pos[1]=heightAt(n.pos[0],n.pos[2]);n.walking=true;face=Math.atan2(vx,vz);}}}
   if(face===null&&n.faceT>0){n.faceT-=dt;face=Math.atan2(n.faceTo[0]-n.pos[0],n.faceTo[1]-n.pos[2]);}   // 閒聊時看著對方
   if(face===null&&pd<6)face=Math.atan2(pdx,pdz);
   if(face!==null){let da=face-n.g.rotation.y;da=Math.atan2(Math.sin(da),Math.cos(da));n.g.rotation.y+=da*Math.min(1,dt*(n.walking?6:3));}
@@ -2055,7 +2076,7 @@ function step(){
   else spirit=Math.min(spiritMax,spirit+dt*0.18);
   if(phasing&&!wasPhasing)chime([392,587]);wasPhasing=phasing;
   P.gmat.opacity+=((phasing?0.35:0.94)-P.gmat.opacity)*Math.min(1,dt*10);P.gmat.emissiveIntensity=phasing?0.7:0.22;
-  pos.x+=mx*speed*moveK*dt;pos.z+=mz*speed*moveK*dt;if(!phasing)collide(pos);
+  pos.x+=mx*speed*moveK*dt;pos.z+=mz*speed*moveK*dt;if(!phasing){playerVsNPC(pos);collide(pos);}
   const rr=Math.hypot(pos.x,pos.z);if(rr>WALK_R&&!onDeck(pos.x,pos.z)){if(Math.hypot(prev.x,prev.z)<=WALK_R||onDeck(prev.x,prev.z)){pos.x=prev.x;pos.z=prev.z;}else{pos.x*=WALK_R/rr;pos.z*=WALK_R/rr;}}
   if(heightAt(pos.x,pos.z)>pos.y+0.55){pos.x=prev.x;pos.z=prev.z;}
   if(target&&moving){if(prev.distanceTo(pos)<0.01)stuck+=dt;else stuck=0;if(stuck>0.5){target=null;targetIt=null;toast('這條路走不過去，換個方向試試');}}
@@ -2079,7 +2100,7 @@ function step(){
   P.sh.position.set(pos.x,heightAt(pos.x,pos.z)+0.03,pos.z);const hs=1/(1+(pos.y-gH)*0.4);P.sh.scale.set(hs,hs,1);
 
   if(EVENT.armed&&!NIGHT.on&&DAY.done>=2&&!DAY.over)triggerEvent();
-  npcChat(dt);
+  npcChat(dt);npcSeparate(dt);
   for(const n of NPCS){
     if(!npcOut(n)){if(n.g.visible){n.g.visible=false;n.bubble.visible=false;if(n.sh)n.sh.visible=false;n.bkey='x';}if(n.col)n.col.h=-10;n.order=null;continue;}
     if(!n.g.visible){n.g.visible=true;if(n.sh)n.sh.visible=true;n.bkey='x';}
