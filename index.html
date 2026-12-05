@@ -741,6 +741,51 @@ function facePlane(parent,r,opt){const f=faceTex(opt);
   const p=new THREE.Mesh(new THREE.PlaneGeometry(r*1.7,r*1.275),new THREE.MeshBasicMaterial({map:f.t,transparent:true,depthWrite:false,toneMapped:false}));
   p.position.set(0,0,r+0.012);p.renderOrder=2;parent.add(p);drawFace(f,'happy');return f;}
 
+// 新版麻糬角色的臉：模型本身臉是空白的。載入時從正前方往模型射一排水平線，
+// 找出圍巾（披肩）上緣到帽子下緣之間露出來的身體（材質名稱含 Mochi 或 Ivory），把表情貼在那一段的下半部；
+// 貼片做成順著頭左右彎的弧面，上下也照身體表面的斜度傾斜。量不到就回傳 null（改用舊的平面貼法）
+function mochiFace(model,opt){
+  // 先把模型暫時拿出來，在模型自己的座標裡量（骨架的位置才不會和角色在地圖上的位置混在一起），量完再放回去
+  const par=model.parent;if(par)par.remove(model);
+  try{return fitFace(model,opt);}finally{if(par)par.add(model);}}
+function fitFace(model,opt){
+  const meshes=[];model.updateMatrixWorld(true);
+  model.traverse(c=>{if(c.isMesh){meshes.push(c);if(c.isSkinnedMesh)c.skeleton.update();}});
+  const M=model.matrixWorld,inv=M.clone().invert(),rc=new THREE.Raycaster();
+  const isBody=h=>{const m=Array.isArray(h.object.material)?h.object.material[h.face.materialIndex]:h.object.material;return /mochi|ivory/i.test(m&&m.name||'');};
+  const hit=(x,y)=>{const o=new THREE.Vector3(x,y,5).applyMatrix4(M),t=new THREE.Vector3(x,y,0).applyMatrix4(M);
+    rc.set(o,t.sub(o).normalize());const h=rc.intersectObjects(meshes,false)[0];return h?{body:isBody(h),z:h.point.applyMatrix4(inv).z}:null;};
+  const hb=model.getObjectByName('head');const hy=hb?hb.getWorldPosition(new THREE.Vector3()).applyMatrix4(inv).y:1.1;
+  // 往上掃：最長的一段露出身體的高度；中間被眼鏡框這類細東西擋住兩格以內不算斷
+  let best=null,cur=null,gap=0;const keep=()=>{if(cur&&(!best||cur.hi-cur.lo>best.hi-best.lo))best=cur;cur=null;gap=0;};
+  for(let y=hy-0.3;y<hy+1.2;y+=0.02){const h=hit(0,y);
+    if(h&&h.body){if(!cur)cur={lo:y,hi:y};cur.hi=y;gap=0;}
+    else if(cur&&h&&gap<2)gap++;
+    else keep();}
+  keep();
+  if(!best||best.hi-best.lo<0.2)return null;
+  // 表面的位置與左右彎度（取 x=±0.3 的表面算出圓半徑）
+  const zAt=y=>{const h=hit(0,y);return h?h.z:null;};
+  const w0=0.3;
+  // 大小：貼圖 160×120，五官大約占寬度 0.84、高度 0.28～0.67（從上往下）
+  const yProbe=best.lo+0.15,z0=zAt(yProbe);if(z0==null)return null;
+  const side=[hit(w0,yProbe),hit(-w0,yProbe)].filter(Boolean).map(h=>h.z);
+  const za=side.length?side.reduce((a,b)=>a+b,0)/side.length:z0-0.05,d=Math.min(-0.005,za-z0);
+  const R=THREE.MathUtils.clamp(-(w0*w0+d*d)/(2*d),0.4,1.6);
+  const w=THREE.MathUtils.clamp(R*0.95,0.55,0.9)*(opt.scale||1),h=w*0.75;
+  let yc=best.lo+0.05+h*0.17+(opt.dy||0);                    // 嘴巴下緣在露出部分的下緣往上 5 公分
+  yc=Math.min(yc,best.hi-0.03-h*0.22);                        // 眼睛不要跑到帽子裡
+  const zc=zAt(yc),zt=zAt(yc+0.12);if(zc==null)return null;
+  const tilt=zt==null?0:Math.atan2(zt-zc,0.12);              // 上面比較往後縮：貼片上緣往後傾
+  const f=faceTex(opt);
+  const Rf=R+0.014,L=w/Rf;
+  const geo=new THREE.CylinderGeometry(Rf,Rf,h,24,1,true,-L/2,L);
+  const p=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:f.t,transparent:true,depthWrite:false,toneMapped:false}));
+  p.position.z=-R;p.renderOrder=2;
+  const pivot=new THREE.Object3D();pivot.position.set(0,yc,zc);pivot.rotation.x=tilt;pivot.add(p);model.add(pivot);
+  if(hb){pivot.updateMatrixWorld(true);hb.attach(pivot);}
+  drawFace(f,'happy');return f;}
+
 function ghostRig(rig,a){
   const body=new THREE.Group();rig.add(body);
   const m=new THREE.MeshStandardMaterial({color:a.col,roughness:0.55,emissive:a.col,emissiveIntensity:0.22,transparent:true,opacity:0.94});
@@ -894,20 +939,68 @@ function slots(n){const cols=n<=4?2:3,out=[];for(let r=0;r<2;r++)for(let c=0;c<c
 let cupMeshes=[];
 const TOP_GLB={foam:'top_foam',cinna:'top_cinnamon',mallow:'top_marshmallow'};   // 配料模型（季節配料沒有模型，照舊畫一顆）
 const wispG=new THREE.SphereGeometry(0.07,8,6),topG=new THREE.SphereGeometry(0.1,12,8);
+// 一杯飲料（杯底在 y=0）：新版小泡用外帶杯，舊版用各飲料的杯子模型，都沒有就用程式畫的
+function cupGroup(c,mochi){const g=new THREE.Group();let wy;
+  const key=mochi&&PROP_LIB.cup_mochi_takeaway?'cup_mochi_takeaway':PROP_LIB['cup_'+c.d]?'cup_'+c.d:null;
+  if(key){const take=key==='cup_mochi_takeaway',tall=take?0.346:0.48*0.9;   // 外帶杯高 0.346，舊杯子模型高 0.48（縮成 0.9 倍）
+    const m=PROP_LIB[key].clone(true);if(!take)m.scale.setScalar(0.9);g.add(m);wy=tall+0.06;
+    const tm=c.top&&PROP_LIB[TOP_GLB[c.top]];
+    if(tm){const t=tm.clone(true);t.scale.setScalar(0.9);t.position.y=tall-0.02;g.add(t);wy+=0.08;}
+    else if(c.top){const t=mesh(topG,mat(new THREE.Color(TOPS[c.top].col).getHex(),0.7),0,tall,0,g);t.scale.set(1.1,0.7,1.1);wy+=0.06;}}
+  else{const q=new THREE.Group();q.position.y=0.17;g.add(q);wy=0.57;
+    mesh(cupG.body,mat(0xfbf7ef,0.6),0,0,0,q);mesh(cupG.band,mat(new THREE.Color(DRINKS[c.d].band).getHex(),0.8),0,-0.01,0,q);mesh(cupG.lid,mat(0xefe4d2,0.6),0,0.19,0,q);
+    if(c.top){const t=mesh(topG,mat(new THREE.Color(TOPS[c.top].col).getHex(),0.7),0,0.26,0,q);t.scale.set(1.1,0.7,1.1);}else mesh(cupG.top,mat(0xefe4d2,0.6),0,0.23,0,q);}
+  const w=new THREE.Mesh(wispG,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.35,depthWrite:false}));w.position.y=wy;w.userData.noPick=true;g.add(w);c.wisp=w;c.wy=wy;
+  return g;}
+// 新版小泡：每盤兩杯（容量 3、4、5 杯 → 2＋1、2＋2、2＋2＋1），第二、三盤有杯子才出現；舊版：全部放在同一個托盤
 function renderTray(){
-  cupMeshes.forEach(c=>P.tray.remove(c));cupMeshes=[];const SL=slots(cap);
-  tray.forEach((c,i)=>{const g=new THREE.Group();g.position.set(SL[i][0],0.14,SL[i][1]);let wy=0.4;
-    const cm=PROP_LIB['cup_'+c.d];
-    if(cm){const S=0.9,B=-0.17,m=cm.clone(true);m.scale.setScalar(S);m.position.y=B;g.add(m);wy=B+0.48*S+0.06;   // 杯子模型：原點在杯底，高 0.48
-      const tm=c.top&&PROP_LIB[TOP_GLB[c.top]];
-      if(tm){const t=tm.clone(true);t.scale.setScalar(S);t.position.y=B+0.46*S;g.add(t);wy+=0.08;}
-      else if(c.top){const t=mesh(topG,mat(new THREE.Color(TOPS[c.top].col).getHex(),0.7),0,B+0.48*S,0,g);t.scale.set(1.1,0.7,1.1);wy+=0.06;}}
-    else{mesh(cupG.body,mat(0xfbf7ef,0.6),0,0,0,g);mesh(cupG.band,mat(new THREE.Color(DRINKS[c.d].band).getHex(),0.8),0,-0.01,0,g);mesh(cupG.lid,mat(0xefe4d2,0.6),0,0.19,0,g);
-    if(c.top){const t=mesh(topG,mat(new THREE.Color(TOPS[c.top].col).getHex(),0.7),0,0.26,0,g);t.scale.set(1.1,0.7,1.1);}else mesh(cupG.top,mat(0xefe4d2,0.6),0,0.23,0,g);}
-    const w=new THREE.Mesh(wispG,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.35,depthWrite:false}));w.position.y=wy;w.userData.noPick=true;g.add(w);c.wisp=w;c.wy=wy;
-    P.tray.add(g);cupMeshes.push(g);});
+  cupMeshes.forEach(c=>c.removeFromParent());cupMeshes=[];const mochi=!!P.anchor,SL=slots(cap);
+  tray.forEach((c,i)=>{const g=cupGroup(c,mochi);
+    if(mochi){const k=Math.floor(i/2),pair=tray.length>k*2+1;g.position.set(pair?(i%2?0.174:-0.174):0,0,0);(k?P.extra[k-1]:P.tray).add(g);}
+    else{g.position.set(SL[i][0],-0.03,SL[i][1]);P.tray.add(g);}
+    cupMeshes.push(g);});
+  P.extra.forEach((t,k)=>{const on=mochi&&tray.length>(k+1)*2;if(on&&!t.visible)t.userData.init=false;t.visible=on;});
+  if(mochi)[P.tray,...P.extra].forEach((t,k)=>trayLook(t,Math.min(2,Math.max(0,tray.length-k*2))));
   $('trayHud').innerHTML=tray.map(c=>`<span class="cup"><span class="dot" style="background:${DRINKS[c.d].band}"></span>${DRINKS[c.d].name}${c.top?`<small>＋${TOPS[c.top].name}</small>`:''}</span>`).join('')+
     `<span class="cup empty">托盤 ${tray.length}/${cap}</span>`+(snackMax?`<span class="cup empty">點心 ${snacks}/${snackMax}</span>`:'');}
+
+/* 新版小泡的漂浮托盤：第一盤照模型的 tray_anchor 擺在身前，第二、三盤在身後依序跟著飄；盤下有薄荷綠光環，盤與盤之間有小光點 */
+const MINT=0x9fe6cf,haloG=new THREE.TorusGeometry(0.5,0.018,8,40),dotG=new THREE.SphereGeometry(0.035,8,6);
+P.extra=[1,2].map(()=>{const t=new THREE.Group();t.visible=false;t.userData.noPick=true;scene.add(t);return t;});
+const TRAY_DOTS=[...Array(6)].map(()=>{const d=new THREE.Mesh(dotG,new THREE.MeshBasicMaterial({color:MINT,transparent:true,opacity:0.8,depthWrite:false}));d.visible=false;d.userData.noPick=true;scene.add(d);return d;});
+let trayDeco=[];
+function trayHalo(t){const m=new THREE.Mesh(haloG,new THREE.MeshBasicMaterial({color:MINT,transparent:true,opacity:0.45,depthWrite:false}));m.rotation.x=Math.PI/2;m.position.y=-0.15;m.userData.noPick=true;m.userData.halo=true;t.add(m);return m;}
+// 依目前的主角模型換托盤外觀：新版用金邊圓托盤 prop_tray_mochi（承杯面在原點），舊版用 prop_tray；都沒有就用程式畫的
+function dressTrays(){
+  trayDeco.forEach(o=>o.removeFromParent());trayDeco=[];
+  const mochi=!!P.anchor,lib=mochi&&PROP_LIB.prop_tray_mochi?'prop_tray_mochi':PROP_LIB.prop_tray?'prop_tray':null;
+  const y=lib==='prop_tray_mochi'?0:mochi?-0.07:-0.105;
+  P.trayBase.forEach(o=>{o.visible=!lib;});
+  [P.tray,...P.extra].forEach(t=>{t.userData.look=null;t.userData.lookM=null;});
+  const keep=(t,m)=>{trayDeco.push(m);t.userData.look=lib;t.userData.lookM=m;};
+  if(lib)keep(P.tray,putProp(lib,0,y,0,0,P.tray));
+  if(mochi){trayDeco.push(trayHalo(P.tray));
+    P.extra.forEach(t=>{if(lib)keep(t,putProp(lib,0,y,0,0,t));else trayDeco.push(cyl(0.45,0.45,0.05,C.wood,0,-0.03,0,t,24));trayDeco.push(trayHalo(t));t.userData.init=false;});}}
+// 新版托盤外觀依這一盤的杯數換：一杯用單杯小木盤（prop_tray_mochi_single），空盤和兩杯用金邊盤；承杯面都在高度 0
+function trayLook(t,n){const want=n===1&&PROP_LIB.prop_tray_mochi_single?'prop_tray_mochi_single':PROP_LIB.prop_tray_mochi?'prop_tray_mochi':null;
+  if(!want||t.userData.look===want)return;const old=t.userData.lookM;if(old){old.removeFromParent();trayDeco=trayDeco.filter(o=>o!==old);}
+  const m=putProp(want,0,0,0,0,t);trayDeco.push(m);t.userData.look=want;t.userData.lookM=m;
+  t.children.forEach(o=>{if(o.userData.halo)o.scale.setScalar(want==='prop_tray_mochi_single'?0.62:1);});}
+const _tv=new THREE.Vector3(),_tw=new THREE.Vector3(),_tp=[];
+function followTrays(dt,time){
+  P.g.updateMatrixWorld(true);P.anchor.getWorldPosition(_tv);P.g.worldToLocal(_tv);
+  P.tray.position.copy(_tv);P.tray.position.y+=Math.sin(time*2.2)*0.025;P.tray.rotation.set(0,0,0);   // 保持水平，只輕輕浮動
+  const fx=Math.sin(facing),fz=Math.cos(facing);
+  P.tray.getWorldPosition(_tv);_tp.length=0;_tp.push(_tv.clone());
+  P.extra.forEach((t,k)=>{if(!t.visible)return;
+    const back=1.45+k*1.05;_tw.set(pos.x-fx*back,_tv.y+Math.sin(time*2.2+(k+1)*1.3)*0.04,pos.z-fz*back);
+    if(!t.userData.init){t.position.copy(_tw);t.rotation.y=facing;t.userData.init=true;}
+    else{t.position.lerp(_tw,Math.min(1,dt*(5-k*1.2)));let da=facing-t.rotation.y;da=Math.atan2(Math.sin(da),Math.cos(da));t.rotation.y+=da*Math.min(1,dt*5);}
+    _tp.push(t.position);});
+  TRAY_DOTS.forEach((d,i)=>{const seg=Math.floor(i/3),a=_tp[seg],b=_tp[seg+1];if(!b){d.visible=false;return;}
+    const u=((i%3)+1)/4;d.visible=true;d.position.lerpVectors(a,b,u);d.position.y+=-0.12+Math.sin(u*Math.PI)*0.12+Math.sin(time*3+i)*0.03;
+    d.material.opacity=0.45+0.4*Math.sin(time*4-i*0.9);});
+  trayDeco.forEach(o=>{if(o.userData.halo)o.material.opacity=0.35+0.15*Math.sin(time*2.5);});}
 
 /* 手上帶著的東西（事件失物、要送的信、點心）浮在托盤上方 */
 const CARRY_G=new THREE.Group();CARRY_G.userData.noPick=true;CARRY_G.position.set(0,0.95,0);P.tray.add(CARRY_G);let carryKey=null;
@@ -1160,7 +1253,7 @@ function deliver(n){
   renderTray();
   hearts+=h;STATS.total+=h;DAY.earned+=h;$('hearts').textContent=hearts;if(!$('shop').classList.contains('hidden'))renderShop();
   n.served++;n.order=null;n.cool=7+Math.random()*8;n.joy=1.6;DAY.done++;if(!NIGHT.on)STATS.dayServed++;
-  oneShot(n,'happy');oneShot(P,'happy');
+  oneShot(n,'happy');oneShot(P,P.glb&&P.glb.acts.deliver?'deliver':'happy');   // v6 主角有送達動作
   let line=liked?pick(L.liked):seasonal&&SEASONS[CLOCK.season].fav[n.id]?SEASONS[CLOCK.season].fav[n.id]:liked?pick(L.liked):ate?pick(L.snack):pick(NIGHT.on&&L.nightDeliver?L.nightDeliver:L.deliver);
   if(!line)line=pick(L.deliver);
   if(!liked&&cup.top&&!seasonal)line=`${TOPS[cup.top].name}也不錯。`;
@@ -1585,15 +1678,18 @@ function drawMap(obj){
 /* ---------- 載入 Blender 匯出的 GLB 模型 ---------- */
 // 每個角色：頭中心高度與頭半徑（和 Blender 腳本的參數一致，用來把表情貼在臉上）、動作名稱
 const CHAR_INFO={
-  char_player:{who:'player',hz:1.18,r:0.62,clips:{idle:'Idle',move:'Float',happy:'Happy',wave:'Wave'}},
+  // files：依序試的檔案（新版優先，舊版備援）。主角 v6 → 麻糬版 → 原版；居民麻糬版 → 原版
+  char_player:{who:'player',files:['char_player_v6','char_player_mochi','char_player'],hz:1.18,r:0.62,clips:{idle:'Idle',move:'Float',happy:'Happy',wave:'Wave',deliver:'Deliver'}},
   char_mori:{who:'mori',hz:1.16,r:0.62,clips:{idle:'Mori_Idle',happy:'Mori_Happy',wave:'Mori_Wave',thanks:'Mori_Nod'}},
   char_pip:{who:'pip',hz:1.16,r:0.60,clips:{idle:'Pip_Idle',happy:'Pip_Happy',wave:'Pip_Wave',busy:'Pip_Knead'}},
   char_vega:{who:'vega',hz:1.10,r:0.63,clips:{idle:'Vega_Idle',happy:'Vega_Happy',wave:'Vega_Wave',busy:'Vega_Look'}},
   // 後來加入的三位居民（頭中心＝head 骨頭高度＋0.12，半徑由模型量出）
+  // face：新版模型表情位置的微調（dy＝上下移幾公尺，scale＝放大倍數）；Lulu 雙手捧星燈擋在臉前，臉往上移
   char_juno:{who:'juno',hz:1.16,r:0.61,clips:{idle:'Juno_Idle',happy:'Juno_Happy',wave:'Juno_Wave',busy:'Juno_Paint'}},
-  char_lulu:{who:'lulu',hz:1.04,r:0.56,clips:{idle:'Lulu_Idle',happy:'Lulu_Happy',wave:'Lulu_Wave',busy:'Lulu_Peek'}},
+  char_lulu:{who:'lulu',hz:1.04,r:0.56,face:{dy:0.15},clips:{idle:'Lulu_Idle',happy:'Lulu_Happy',wave:'Lulu_Wave',busy:'Lulu_Peek'}},
   char_pom:{who:'pom',hz:1.14,r:0.60,clips:{idle:'Pom_Idle',happy:'Pom_Happy',wave:'Pom_Wave',busy:'Pom_Hurry'}}};
-const ONE_SHOT=['happy','wave','thanks'];
+Object.entries(CHAR_INFO).forEach(([k,v])=>{if(!v.files)v.files=[k+'_mochi',k];});
+const ONE_SHOT=['happy','wave','thanks','deliver'];
 let GLTFLoaderC=null;
 // 讀 GLB 的工具：models/ 裡的檔案用 meshopt 壓縮過（見 tools/compress-models.mjs），要配解壓縮器
 async function gltfLoader(){
@@ -1627,7 +1723,13 @@ function attachGLB(o,gltf,info){
   // 表情貼片：放在頭的正前方，再掛到 head 骨頭上，點頭、歪頭時會跟著動
   model.updateMatrixWorld(true);
   const holder=new THREE.Object3D();holder.position.set(0,info.hz,0);model.add(holder);holder.updateMatrixWorld(true);
-  const face=facePlane(holder,info.r,{eye:'#2c2a36',blush:true});
+  // 主角的托盤掛點：麻糬版叫 tray_anchor，v6 叫 socket_tray
+  const anchor=o===P?(model.getObjectByName('tray_anchor')||model.getObjectByName('socket_tray')):null;
+  // 新版（麻糬版、v6）模型臉是空白的：依模型的頭型量出臉的位置再貼表情（mochiFace）。模型裡有名稱含 mochi 的物件就算新版
+  let mochi=!!anchor;model.traverse(c=>{if(/mochi/i.test(c.name))mochi=true;});
+  const fopt={eye:'#2c2a36',blush:true,...(info.face||{})};
+  let face=null;if(mochi){try{face=mochiFace(model,fopt);}catch(e){console.warn('表情位置',e);}}
+  if(!face)face=facePlane(holder,info.r,fopt);
   const hb=model.getObjectByName('head');if(hb)hb.attach(holder);
   const mixer=new THREE.AnimationMixer(model);
   const acts={};
@@ -1636,7 +1738,10 @@ function attachGLB(o,gltf,info){
   const g={mixer,acts,cur:null,lock:false};
   mixer.addEventListener('finished',()=>{g.lock=false;});
   Object.assign(o,{body,head:new THREE.Object3D(),face,float:0,feet:[],glb:g});
-  if(o===P){P.body.add(P.tray);P.tray.position.set(0,0.92,0.92);P.glbMats=mats;P.gmat={opacity:0.94,emissiveIntensity:0.22};}
+  if(o===P){P.anchor=anchor||null;
+    if(anchor){P.g.add(P.tray);P.tray.rotation.set(0,0,0);}   // 托盤不跟身體傾斜：每幀照掛點位置擺（followTrays）
+    else{P.body.add(P.tray);P.tray.position.set(0,0.92,0.92);}
+    P.glbMats=mats;P.gmat={opacity:0.94,emissiveIntensity:0.22};dressTrays();renderTray();}
   playClip(o,'idle');}
 function playClip(o,k,force){
   const g=o.glb;if(!g)return;const a=g.acts[k]||g.acts.idle;if(!a)return;
@@ -1666,11 +1771,12 @@ $('modelFile').addEventListener('change',async e=>{
 // 啟動時自動載入：先找專案的 models/ 資料夾，找不到的角色再用瀏覽器裡記住的檔案
 (async()=>{
   let saved={};try{saved=await modelDB.all();}catch(err){}
-  for(const key of Object.keys(CHAR_INFO)){
-    try{
-      const r=await fetch(`models/${key}.glb`,{cache:'no-cache'});
-      if(r.ok){await loadGLB(key,await r.arrayBuffer());continue;}
-    }catch(err){}
+  for(const key of Object.keys(CHAR_INFO)){let done=false;
+    for(const f of CHAR_INFO[key].files||[key]){
+      try{const r=await fetch(`models/${f}.glb`,{cache:'no-cache'});
+        if(r.ok){await loadGLB(key,await r.arrayBuffer());done=true;break;}
+      }catch(err){console.warn('角色模型',f,err);}}
+    if(done)continue;
     try{if(saved[key])await loadGLB(key,saved[key]);}catch(err){console.warn('saved model',key,err);}
   }})();
 
@@ -1685,7 +1791,7 @@ const PROP_FILES=['pot_flower_ss','pot_flower_aw','pot_lavender_ss','pot_lavende
   'field_patch_lav','field_patch_pink','field_patch_white','field_patch_yellow',
   'cafe_espresso','cafe_grinder','cafe_counter','cafe_topping_station','cafe_pastry_case','cafe_table','cafe_stool',
   'cafe_wall_shelf','cafe_chalkboard','cafe_sconce','cafe_open_sign','cafe_aframe_sign',
-  'prop_tray','cup_latte','cup_cocoa','cup_matcha','top_foam','top_cinnamon','top_marshmallow','snack_croissant',
+  'prop_tray','prop_tray_mochi','prop_tray_mochi_single','cup_mochi_takeaway','cup_latte','cup_cocoa','cup_matcha','top_foam','top_cinnamon','top_marshmallow','snack_croissant',
   'item_leaf','item_feather','item_glowstone','item_meteor','item_dew','item_lemon','item_bloom','item_shell',
   'event_pigeon','event_hat','event_scope','event_bird','event_letter',
   'deco_string_lights','deco_star_lamp','deco_leaf_wreath','deco_feather_chime'];
@@ -1802,7 +1908,7 @@ function putProp(name,x,y,z,ry=0,parent=scene,shadow=true){const L=PROP_LIB[name
 // 托盤、杯子、收集物、裝飾換成模型；缺哪個就保留哪個程式畫的
 function swapSmall(){
   ['item_dew','item_glowstone','item_meteor','event_scope','deco_feather_chime','deco_star_lamp','deco_string_lights'].forEach(n=>{if(PROP_LIB[n])addGlow(matsOf(PROP_LIB[n]));});
-  if(PROP_LIB.prop_tray){P.trayBase.forEach(o=>o.visible=false);putProp('prop_tray',0,-0.105,0,0,P.tray);}
+  dressTrays();
   // 燈串：模型是沿 +x 長 10 m 的一段，依每段的長度拉長、轉向
   if(PROP_LIB.deco_string_lights){lightsGroup.children.forEach(o=>o.visible=false);
     LIGHT_RUNS.forEach(([a,b])=>{const dx=b[0]-a[0],dz=b[2]-a[2];const m=putProp('deco_string_lights',a[0],a[1],a[2],-Math.atan2(dz,dx),lightsGroup,false);m.scale.x=Math.hypot(dx,dz)/10;});}
@@ -1967,9 +2073,9 @@ function step(){
     P.feet[0].position.z=0.08+(walk?Math.sin(ph)*0.2:0);P.feet[1].position.z=0.08-(walk?Math.sin(ph)*0.2:0);
     P.feet[0].position.y=0.2+(walk?Math.max(0,Math.sin(ph))*0.1:0);P.feet[1].position.y=0.2+(walk?Math.max(0,-Math.sin(ph))*0.1:0);}
   if(!P.glb)P.body.scale.set(1+squash*0.1,1-squash*0.15+(walk?0:Math.sin(time*2)*0.01),1+squash*0.1);
-  P.tray.rotation.z=walk?Math.sin(ph)*0.03:0;
+  if(P.anchor)followTrays(dt,time);else{P.tray.rotation.z=walk?Math.sin(ph)*0.03:0;TRAY_DOTS.forEach(d=>{d.visible=false;});}
   P.blinkT-=dt;if(P.blinkT<-0.12)P.blinkT=2+Math.random()*3;
-  drawFace(P.face,onGround||P.float?'happy':'love',P.blinkT<0);
+  if(P.face)drawFace(P.face,onGround||P.float?'happy':'love',P.blinkT<0);
   P.sh.position.set(pos.x,heightAt(pos.x,pos.z)+0.03,pos.z);const hs=1/(1+(pos.y-gH)*0.4);P.sh.scale.set(hs,hs,1);
 
   if(EVENT.armed&&!NIGHT.on&&DAY.done>=2&&!DAY.over)triggerEvent();
@@ -1986,7 +2092,7 @@ function step(){
        if(!n.greeted){n.greeted=true;t=(!NIGHT.on&&CLOCK.doy===BIRTH[n.id])?L.birthday:pick(NIGHT.on?L.nightNear:L.greet);}
        else if(!n.order)t=pick(NIGHT.on?L.nightNear:((DAY.over||envT>0.8)&&L.dusk?L.dusk:L.idle));
        if(t){say(n,t);n.chatT=9+Math.random()*6;}}}
-    drawFace(n.face,n.joy>0?'love':'happy',(NIGHT.on&&n.id==='mori')||n.blinkT<0);
+    if(n.face)drawFace(n.face,n.joy>0?'love':'happy',(NIGHT.on&&n.id==='mori')||n.blinkT<0);
     if(n.glb){
       const near=Math.hypot(pos.x-n.pos[0],pos.z-n.pos[2]);
       if(near<4.5&&!n.near){n.near=true;if(!n.glb.lock)oneShot(n,'wave');}else if(near>6)n.near=false;

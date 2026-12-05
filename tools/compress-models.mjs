@@ -67,7 +67,7 @@ for (const f of files) {
   let dropped = 0;
   const m = path.basename(f).match(/^char_(\w+)\.glb$/);
   if (m) {
-    const who = m[1];
+    const who = m[1].split('_')[0];   // char_player_v6、char_pip_mochi 等新版：檔名後綴去掉，用角色 id（player、pip…）判斷要留的動作
     const keep = who === 'player' ? (n => !n.includes('_')) : (n => n.startsWith(who[0].toUpperCase() + who.slice(1) + '_'));
     for (const a of root.listAnimations()) if (!keep(a.getName())) { a.dispose(); dropped++; }
   }
