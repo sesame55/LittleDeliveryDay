@@ -32,15 +32,15 @@
 <aside id="help" class="panel" aria-label="操作說明">
   <button class="x" type="button" data-close="help" aria-label="關閉">×</button>
   <h2>開始送貨</h2>
-  <p>沒有時間限制，慢慢來。每天有 8 張訂單，跟著<b>綠色箭頭</b>沖咖啡、送咖啡，全部送完就打烊。一趟送越多杯、猜中客人最愛的配料，愛心越多。路上的落葉、羽毛和發光石可以換裝飾。</p>
-  <p>雲泊鎮一季 7 天，春夏秋冬會換景色、天氣和限定配料。打烊後可以選「夜間營業」：夜裡 Mori 睡著了，Vega 最有精神，還能做月光牛奶、撿流星屑。</p>
+  <p>沒有時間限制，慢慢來。每天有 8 張訂單，跟著<b>綠色箭頭</b>沖咖啡、送咖啡，全部送完就打烊。一趟送越多杯、猜中客人最愛的配料，愛心越多。路上的落葉、羽毛和發光石可以換裝飾，愛心也能慢慢布置小鎮。</p>
+  <p>雲泊鎮一季 7 天，春夏秋冬會換景色、天氣和限定配料。打烊後可以選「夜間營業」：夜裡 Mori 睡著了，Vega 最有精神，還能做月光牛奶、撿流星屑換夜晚裝飾。</p>
   <dl class="keys">
     <dt class="kb"><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></dt><dd class="kb">移動</dd>
     <dt class="kb"><kbd>Space</kbd></dt><dd class="kb">跳</dd>
     <dt class="kb"><kbd>E</kbd></dt><dd class="kb">沖煮、送餐、聊天</dd>
     <dt class="kb"><kbd>Shift</kbd></dt><dd class="kb">按一下開始穿牆，再按一次停止；會消耗靈力，用完會自動停</dd>
     <dt class="kb"><kbd>J</kbd></dt><dd class="kb">咖啡簿（含客人喜好）</dd>
-    <dt class="kb"><kbd>B</kbd></dt><dd class="kb">小店：用愛心升級</dd>
+    <dt class="kb"><kbd>B</kbd></dt><dd class="kb">小店：升級、布置小鎮</dd>
     <dt class="kb">載入模型</dt><dd class="kb">選取 Blender 匯出的 char_player、char_mori、char_pip、char_vega、char_juno、char_lulu、char_pom 的 .glb 檔，換成精緻模型</dd>
     <dt>點擊</dt><dd>走過去；點客人或咖啡機會自動互動</dd>
     <dt class="tc">搖桿</dt><dd class="tc">按住螢幕左半邊拖曳就能移動，越往外推走越快</dd>
@@ -135,6 +135,7 @@ import * as THREE from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import * as Parts from './movable.js';
 import {DRINKS,DK,TOPS,LIKES,STORIES,BIRTH,STORY_AT,LINES,SEASONS,WEATHER,ITEMN,HOME_NAME,ARRIVALS,SECRETS,REQ_STORY_AT,REQ_STORIES,SPECIALS,PAIR_TALK} from './data.js';   // 文字與設定資料（台詞、故事、季節…）
+import * as Decor from './decor.js';   // 小店買的小鎮裝飾：長相、位置
 import * as MC from './model-config.js';   // 模型設定：檔名清單、角色資料、各模型的擺放位置
 const DEG=Math.PI/180;   // 設定檔的角度用「度」，乘上 DEG 換成程式用的弧度
 let PP=null;
@@ -1077,7 +1078,12 @@ MP([[3.3,4.2],[-3.3,4.2],[3.3,9.8],[-3.3,9.8]]).forEach(([x,z])=>{cyl(0.12,0.16,
   const s=mesh(new THREE.IcosahedronGeometry(0.2,0),new THREE.MeshStandardMaterial({color:0xb8f1ee,emissive:0x6fd6d0,emissiveIntensity:1.4,roughness:0.3}),x,0.85,z,stoneLamps);s.userData.spin=true;});
 
 /* 小店 */
-const UP={tray:0,speed:0,spirit:0,snack:0,bag:0,lights:0,wreath:0,chime:0,lamps:0};
+const UP={tray:0,speed:0,spirit:0,snack:0,bag:0,lights:0,wreath:0,chime:0,lamps:0,
+  flower:0,flags:0,terrace:0,swing:0,balloon:0,moon:0,stars:0,flies:0,wish:0};   // 小鎮裝飾（decor.js）
+Decor.init(THREE,{scene,mesh,rbox,cyl,sph,mat,canvasTex,addCol,addGlow,addFader:(g,min)=>{addFader(g);FADERS.at(-1).min=min;}});
+const deco=(id,name,desc,costs,cur)=>({id,name,desc,costs,cur,sec:cur?'night':'town',apply:l=>Decor.set(id,l)});
+// sec：小店裡的分區標題（沒寫就是最上面的升級）
+const SHOP_SEC={town:'小鎮裝飾',item:'用收集物換裝飾',night:'夜晚裝飾（用夜間營業撿到的流星屑換）'};
 const SHOP=[
   {id:'tray',name:'大托盤',desc:'托盤多放 1 杯',costs:[5,12],apply:l=>{cap=3+l;}},
   {id:'speed',name:'輕飄飄',desc:'移動速度變快',costs:[4,10],apply:l=>{speed=5.5+l*0.9;}},
@@ -1085,21 +1091,30 @@ const SHOP=[
   {id:'snack',name:'點心櫃',desc:'可以從甜點櫃拿點心，順手送給客人',costs:[8,16],apply:l=>{snackMax=l;snacks=Math.min(snacks,l);}},
   {id:'bag',name:'收集袋',desc:'每天鎮上多出現 4 個收集物',costs:[6],apply:l=>{extraItems=l*4;}},
   {id:'lights',name:'咖啡店燈串',desc:'店裡掛上彩色燈泡，每天打烊多拿 3 ♥',costs:[10],apply:l=>{lightsGroup.visible=!!l;closeBonus=l*3;}},
-  {id:'wreath',name:'落葉花環',desc:'掛在咖啡店門口',cur:'leaf',costs:[6],apply:l=>{wreath.visible=!!l;}},
-  {id:'chime',name:'羽毛風鈴',desc:'掛在門口，風吹會輕輕搖',cur:'feather',costs:[4],apply:l=>{chime3.visible=!!l;}},
-  {id:'lamps',name:'星光石燈',desc:'讓噴泉廣場亮起來',cur:'stone',costs:[3],apply:l=>{stoneLamps.visible=!!l;}}];
+  deco('flower','四季花圃','咖啡店門口的木頭花箱，花會跟著季節換；第二級加到廣場旁',[18,30]),
+  deco('flags','廣場彩旗','從咖啡店屋簷一路拉到噴泉廣場',[35]),
+  deco('terrace','露天座位','廣場西邊的陽傘和小圓桌',[50]),
+  deco('swing','花花鞦韆','麵包店後面的草地，靠近會盪得比較高',[70]),
+  deco('balloon','熱氣球','繫在麵包店旁邊，慢慢地浮上浮下',[120]),
+  {id:'wreath',name:'落葉花環',desc:'掛在咖啡店門口',cur:'leaf',sec:'item',costs:[6],apply:l=>{wreath.visible=!!l;}},
+  {id:'chime',name:'羽毛風鈴',desc:'掛在門口，風吹會輕輕搖',cur:'feather',sec:'item',costs:[4],apply:l=>{chime3.visible=!!l;}},
+  {id:'lamps',name:'星光石燈',desc:'讓噴泉廣場亮起來',cur:'stone',sec:'item',costs:[3],apply:l=>{stoneLamps.visible=!!l;}},
+  deco('moon','月亮燈','廣場長椅旁的一枚月亮',[3],'meteor'),
+  deco('stars','星星小路','往觀景台的小路兩旁，插上星星燈',[5],'meteor'),
+  deco('flies','螢火蟲','傍晚以後，花田、池塘和噴泉邊會有點點微光',[6],'meteor'),
+  deco('wish','許願樹','廣場南邊，掛滿星星和願望紙條的樹',[10],'meteor')];
 const have=cur=>cur?INV[cur]:hearts;
 const unit=cur=>cur?' '+ITEMN[cur]:' ♥';
 function renderShop(){
-  $('wallet').innerHTML=`你有 <b>${hearts}</b> ♥ · 落葉 ${INV.leaf} · 羽毛 ${INV.feather} · 發光石 ${INV.stone}`;
+  $('wallet').innerHTML=`你有 <b>${hearts}</b> ♥ · 落葉 ${INV.leaf} · 羽毛 ${INV.feather} · 發光石 ${INV.stone} · 流星屑 ${INV.meteor}`;
   $('shopList').innerHTML=SHOP.map((it,k)=>{const l=UP[it.id],max=l>=it.costs.length,cost=it.costs[l];
     const lv=it.costs.length>1?`<span class="lv">${'●'.repeat(l)}${'○'.repeat(it.costs.length-l)}</span>`:(l?'<span class="lv">已擁有</span>':'');
-    const head=k===6?'<h3 class="sub">用收集物換裝飾</h3>':'';
+    const head=it.sec&&it.sec!==SHOP[k-1].sec?`<h3 class="sub">${SHOP_SEC[it.sec]}</h3>`:'';
     return `${head}<div class="shopi"><b>${it.name}${lv}</b><button type="button" data-buy="${it.id}" ${max||have(it.cur)<cost?'disabled':''}>${max?'已完成':cost+unit(it.cur)}</button><small>${it.desc}</small></div>`;}).join('');}
 function buy(id){const it=SHOP.find(x=>x.id===id);const l=UP[id];if(l>=it.costs.length||have(it.cur)<it.costs[l])return;
   if(it.cur)INV[it.cur]-=it.costs[l];else hearts-=it.costs[l];
   UP[id]=l+1;it.apply(UP[id]);$('hearts').textContent=hearts;renderShop();renderTray();save();
-  toast(`買到了：${it.name}`);chime([523,659,784,1047]);poof(P.g.position);}
+  toast(`買到了：${it.name}`);chime([523,659,784,1047]);poof(Decor.where(id,UP[id])||P.g.position);}
 
 /* ---------- 日夜、季節、天氣特效 ---------- */
 // 星星
@@ -1172,7 +1187,7 @@ function updateEnv(dt){
 function applySeason(){const se=SEASONS[CLOCK.season];
   ISLAND_TOP.material.color.setHex(se.grass);LEAF_M.forEach((m,i)=>m.color.setHex(se.leaf[i]));PINE_M.color.setHex(se.pine);
   if(GRASS_IM)GRASS_IM.visible=CLOCK.season!==3;if(FLOWER_IM)FLOWER_IM.visible=se.flowers;
-  if(se.part)partM.color.setHex(se.part);bldSeason();}
+  if(se.part)partM.color.setHex(se.part);bldSeason();Decor.season({i:CLOCK.season,leaf:se.leaf});}
 // 夜晚的流星屑：掉在高台和小鎮各處，天亮就消失
 const NIGHT_SPOTS=MP([[29.8,19.4,0],[-6,-29,0],[-26,9,0],[12.6,-12.3,2],[10.4,-10.2,2],[13.6,-9.9,2],[-3.5,-12,0],[8.5,7.5,0],[-12,7,0],[15,2,0],[-16,-8,0],[3,15,0]]);
 // 建立一個收集物（葉子、羽毛、發光石、流星屑）；讀檔還原時也用這個
@@ -2353,6 +2368,7 @@ function step(){
   stoneLamps.children.forEach(o=>{if(o.userData.spin){o.rotation.y+=dt;o.rotation.x+=dt*0.5;}});
   if(chime3.visible)chime3.userData.fe.forEach((g,i)=>{g.rotation.z=Math.sin(time*1.6+i)*0.12;});
   updateEnv(dt);updateParticles(dt);
+  Decor.update(dt,{time,pos,glow:Math.max(Math.min(1,Math.max(0,envT-1)),Math.min(1,Math.max(0,(envT-0.75)/0.25))*0.6)});   // 黃昏開始亮，晚上最亮
   if(flipT>0&&OPEN_SIGN.board){flipT=Math.max(0,flipT-dt*2);OPEN_SIGN.board.rotation.y=Math.PI*(1-flipT*flipT);}
   if(MILL.blades)MILL.blades.rotation.z-=dt*0.6;
   for(const sm of SMOKE){sm.t+=dt*0.16;if(sm.t>1)sm.t-=1;const k=sm.t;sm.sp.position.set(sm.o.x+Math.sin(k*5+sm.o.z)*0.25+k*0.7,sm.o.y+k*3.2,sm.o.z+k*0.3);sm.sp.scale.setScalar(0.45+k*1.7);sm.sp.material.opacity=Math.sin(k*Math.PI)*0.5;}
