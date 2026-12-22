@@ -136,6 +136,12 @@ export const CAFE_INSIDE = {
   openSign: { file: 'cafe_open_sign', flip: 'cafe_open_sign_flip0', pivot: [0.35, 1.495, 0], flipY: 1.661 },   // 開店牌：板子繞 pivot 轉半圈
 };
 
+/* ---------- Faro（燈塔篇的老朋友，不是客人） ---------- */
+// 用小泡以前的模型換色（程式在 lighthouse.js 的 dressFaro），再戴上船長帽和白鬍子。
+// hat：帽子 [左右, 上下, 前後, 大小]，上下是離頭頂多高；beard：鬍子的位置（公尺，模型自己的座標）；scale：整體大小
+export const FARO = { files: ['char_player_mochi'], hz: 1.18, r: 0.62, hat: [0, 0, 0, 1], beard: [0, 1.03, 0.86], scale: 1.05,
+  clips: { idle: 'Idle', walk: 'Float', happy: 'Happy', wave: 'Wave' } };
+
 /* ---------- 裝飾 ---------- */
 export const DECO = {
   stringLights: { file: 'deco_string_lights', length: 10 },                 // 模型是沿 +x 長 10 m 的一段，依每段長度拉長

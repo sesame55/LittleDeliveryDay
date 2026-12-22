@@ -121,6 +121,7 @@
   <h2 id="dayTitle">打烊了</h2>
   <p id="dayText">今天辛苦了。小鎮的燈一盞一盞亮起來。</p>
   <ul id="dayList" class="hints"></ul>
+  <button id="lightGo" class="act wide hidden" type="button"></button>
   <div id="visitRow" class="hidden"></div>
   <button id="homeGo" class="act wide alt" type="button"></button>
   <button id="nightBtn" class="act wide" type="button">夜間營業（4 杯）</button>
@@ -166,9 +167,10 @@ setTimeout(()=>{const l=document.getElementById('load');if(l)l.textContent='Thre
 import * as THREE from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import * as Parts from './movable.js';
-import {DRINKS,DK,TOPS,LIKES,STORIES,BIRTH,STORY_AT,LINES,SEASONS,WEATHER,ITEMN,HOME_NAME,ARRIVALS,SECRETS,REQ_STORY_AT,REQ_STORIES,SPECIALS,PAIR_TALK,DECO_TALK,DECO_PAIR,VISITS,LETTER,MORE,CLOSE_AT,GUIDE,HOME} from './data.js';   // 文字與設定資料（台詞、故事、季節…）
+import {DRINKS,DK,TOPS,LIKES,STORIES,BIRTH,STORY_AT,LINES,SEASONS,WEATHER,ITEMN,HOME_NAME,ARRIVALS,SECRETS,REQ_STORY_AT,REQ_STORIES,SPECIALS,PAIR_TALK,DECO_TALK,DECO_PAIR,VISITS,LETTER,MORE,CLOSE_AT,GUIDE,HOME,LIGHT} from './data.js';   // 文字與設定資料（台詞、故事、季節…）
 import * as Decor from './decor.js';   // 小店買的小鎮裝飾：長相、位置
 import * as Rooms from './rooms.js';   // 居民家裡的房間（打烊後作客）
+import * as Light from './lighthouse.js';   // 燈塔篇：閃光節奏、大燈、雲橋、Faro 的帽子
 import * as Plan from './plan.js';   // 「安排這趟」的規則：杯子怎麼分給客人
 import * as MC from './model-config.js';   // 模型設定：檔名清單、角色資料、各模型的擺放位置
 const DEG=Math.PI/180;   // 設定檔的角度用「度」，乘上 DEG 換成程式用的弧度
@@ -700,7 +702,7 @@ const LH_POS=[DECK.x+Math.cos(DECK.ang)*42,-24,DECK.z+Math.sin(DECK.ang)*42];
  mesh(new THREE.CylinderGeometry(0.95,0.95,1.3,16),new THREE.MeshStandardMaterial({color:0xfff2c4,emissive:0xffd27a,emissiveIntensity:1.6,roughness:0.3}),0,12.4,0,body);
  mesh(new THREE.ConeGeometry(1.25,1.4,16),mat(0xc9624f),0,14.4,0,body);sph(0.25,0x3d4a40,0,15.2,0,body,10);
  mesh(new THREE.BoxGeometry(2.6,1.6,2),mat(0xf6efe2),3,1.5,1,body);mesh(new THREE.ConeGeometry(2.1,1.2,4),mat(0xc9624f),3,2.9,1,body).rotation.y=Math.PI/4;
- const glowT=canvasTex(64,64,(q)=>{const r=q.createRadialGradient(32,32,0,32,32,31);r.addColorStop(0,'rgba(255,245,210,1)');r.addColorStop(0.35,'rgba(255,215,130,.55)');r.addColorStop(1,'rgba(255,215,130,0)');q.fillStyle=r;q.fillRect(0,0,64,64);});
+ const glowT=LH.glow=canvasTex(64,64,(q)=>{const r=q.createRadialGradient(32,32,0,32,32,31);r.addColorStop(0,'rgba(255,245,210,1)');r.addColorStop(0.35,'rgba(255,215,130,.55)');r.addColorStop(1,'rgba(255,215,130,0)');q.fillStyle=r;q.fillRect(0,0,64,64);});
  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:glowT,transparent:true,depthWrite:false,toneMapped:false,fog:false}));sp.position.set(0,12.4,0);sp.scale.setScalar(9);g.add(sp);LH.light=sp;
  const a=new THREE.Vector3(DECK.x+Math.cos(DECK.ang)*5,-9,DECK.z+Math.sin(DECK.ang)*5),b=new THREE.Vector3(LH_POS[0],LH_POS[1]+11.6*1.35,LH_POS[2]);
  for(let i=1;i<18;i++){const t=i/18,d=new THREE.Sprite(new THREE.SpriteMaterial({map:glowT,transparent:true,depthWrite:false,toneMapped:false,opacity:0.35}));
@@ -924,8 +926,8 @@ function bubbleFrame(g){
   g.beginPath();g.moveTo(140,141);g.lineTo(158,178);g.lineTo(176,141);g.fill();g.stroke();
   g.fillRect(138,134,40,11);}
 function drawBubble(n){
-  const sleeping=NIGHT.on&&n.id==='mori';
-  const txt=n.say||(sleeping?'Zz…':'');
+  const sleeping=NIGHT.on&&n.id==='mori'&&!LGT.eve;
+  const txt=n.say||(sleeping?'Zz…':!n.order&&lightWant(n.id)?'有話想說':'');
   const key=(txt?'s:'+txt:(n.order||''))+(n.likeKnown?'k':'')+(n.reqC&&!n.reqC.done?'r':'')+'#'+planNo(n);
   if(key===n.bkey)return;n.bkey=key;n.bubble.visible=!!(txt||n.order);if(!txt&&!n.order)return;
   const g=n.bc.getContext('2d');bubbleFrame(g);
@@ -997,6 +999,9 @@ function orderFor(n){
 function newsFor(){
   if(DAY.n===1)return '咖啡店來了新店員小泡，今天開始營業。';
   if(MAIL.day&&MAIL.day===DAY.n-1)return LETTER.paper;
+  if(LGT.s===4&&LGT.d===DAY.n-1)return LIGHT.paper.bridge;
+  if(LGT.s===6&&LGT.d===DAY.n-1)return LIGHT.paper.meet;
+  if(LGT.s===6&&faroDay())return LIGHT.paper.again;
   const w=CLOCK.weather;
   if(w==='rain')return '氣象：今天有雨，請記得熱可可。';
   if(w==='rainbow')return '昨天的雨停了，彩虹從燈塔方向跨過雲海。';
@@ -1155,6 +1160,19 @@ const MAIL={day:0};
 function mailReady(){const p=npcOf('pom');return !MAIL.day&&p.state==='resident'&&p.served>=LETTER.need;}   // 信在小泡身上
 // 信送到之後，把還在等信的台詞換掉（讀檔時已經送到的也會呼叫）
 function mailDone(){const A=LETTER.after;LINES.mori.nightNear=A.nightNear;SECRETS.mori=A.secret;PAIR_TALK['mori+pom'][0]=A.pom;PAIR_TALK['mori+vega'][0]=A.vega;VISITS.mori.talks[2]=A.talk3;VISITS.mori.later.push(...A.later);}
+// 燈塔篇：s＝進行到哪裡（0 還沒、1 要去問 Mori、2 收集大燈的東西、3 等打烊去點燈、4 燈塔回答了、5 Faro 跟著走、6 見到面了）、
+// d＝最近一次進展是第幾天、p＝已經收到的東西、eve＝大家正在觀景台（不存檔）。存檔欄位 light（5 存成 4）
+const LGT={s:0,d:0,p:[],eve:false,back:null,force:-1,k:0,cam:0};
+const SCN={on:false,L:[],i:0,t:0,n:0,mode:'',lock:0,hold:[],end:null};   // 正在演的對話
+let FARO=null,LAMPS=null;
+function lightReady(){return LGT.s===0&&MAIL.day>0&&DAY.n>=MAIL.day+LIGHT.wait;}
+function lightNeed(){return LIGHT.need.filter(id=>npcOf(id).state==='resident'&&!LGT.p.includes(id));}
+// 這位居民現在有燈塔篇的話要說嗎（頭上會有「有話想說」）
+function lightWant(id){return NIGHT.on||DAY.over?false:LGT.s===0?id==='vega'&&lightReady():LGT.s===1?id==='mori':LGT.s===2&&lightNeed().includes(id);}
+// Faro 今天在鎮上嗎：回答後的隔天起在觀景台等，見到 Mori 以後每季第 5 天會再來
+function faroDay(){return !NIGHT.on&&!!(LGT.s===4&&DAY.n>LGT.d||LGT.s===5||LGT.s===6&&(DAY.n===LGT.d||CLOCK.dayIn===5));}
+function lightDone(){if(LGT.s>=4&&!LGT.told){LGT.told=true;Light.setAnswered(true);VISITS.vega.items.log={...VISITS.vega.items.log,next:{light:true,...LIGHT.log}};}
+  if(LGT.s===6&&!LGT.met){LGT.met=true;VISITS.mori.later.push(...LIGHT.later);}}
 Decor.init(THREE,{scene,mesh,rbox,cyl,sph,mat,canvasTex,addCol,addGlow,portrait:(q,w,h)=>Rooms.PICS.portrait(q,w,h),addFader:(g,min)=>{addFader(g);FADERS.at(-1).min=min;}});
 const deco=(id,name,desc,costs,cur)=>({id,name,desc,costs,cur,sec:cur?'night':'town',apply:l=>Decor.set(id,l)});
 // sec：小店裡的分區標題（沒寫就是最上面的升級）
@@ -1243,7 +1261,7 @@ function envAt(t){let i=0;while(i<ENVK.length-2&&t>ENVK[i+1][0])i++;const a=ENVK
   ENV.sun.setHex(a[1]).lerp(_ec.setHex(b[1]),k);ENV.sunI=a[2]+(b[2]-a[2])*k;
   ENV.top.setHex(a[3]??sk).lerp(_ec.setHex(b[3]??sk),k);ENV.bot.setHex(a[4]).lerp(_ec.setHex(b[4]),k);ENV.hemiI=a[5]+(b[5]-a[5])*k;}
 function updateEnv(dt){
-  const target=NIGHT.on?2:DAY.done/DAY.total;envT+=(target-envT)*Math.min(1,dt*0.8);envAt(envT);
+  const target=NIGHT.on||LGT.eve?2:DAY.done/DAY.total;envT+=(target-envT)*Math.min(1,dt*0.8);envAt(envT);
   const night=Math.max(0,Math.min(1,envT-1)),w=CLOCK.weather;
   const dusk=Math.max(0,Math.min(1,(envT-0.75)/0.25)),glowK=Math.max(night,dusk*0.6);   // 黃昏時燈先亮一點
   const mist=(w==='sun'||w==='rainbow')&&!NIGHT.on?Math.max(0,1-envT/0.25):0;           // 晴天清晨的薄霧
@@ -1278,7 +1296,7 @@ function spawnNightItems(){
 /* ---------- 一天 ---------- */
 const DAY={n:1,total:8,spawned:0,done:0,earned:0,liked:0,items:0,pages:0,drank:0,over:false,overT:0,closed:false,bonus:0};
 let dayLight=0;
-function save(){if(!saveReady)return;try{localStorage.setItem('dl-save',JSON.stringify({v:5,nt:NIGHT.taught,tot:STATS.total,hearts,UP,INV,news:NEWS,visit:V,letter:MAIL.day,tut:TUT.off?1:[...TUT.seen],home:HS,day:DAY.n,
+function save(){if(!saveReady)return;try{localStorage.setItem('dl-save',JSON.stringify({v:5,nt:NIGHT.taught,tot:STATS.total,hearts,UP,INV,news:NEWS,visit:V,letter:MAIL.day,tut:TUT.off?1:[...TUT.seen],home:HS,light:{s:LGT.s===5?4:LGT.s,d:LGT.d,p:LGT.p},day:DAY.n,
   npc:Object.fromEntries(NPCS.map(n=>[n.id,{s:n.served,k:n.likeKnown,h:n.hintHeard,st:n.state,r:n.reqN}])),cur:snapDay()}));}catch(e){}}
 let saveReady=false;   // 讀檔完成前不存，免得把舊存檔蓋掉
 // 今天進行到一半的狀態：訂單、托盤、委託進度、地上的東西、夜間營業、打烊小結
@@ -1424,7 +1442,7 @@ function deliver(n){
   save();
   chime(h>=5?[659,784,988,1319,1568]:h>=3?[659,784,988,1319]:[659,784,988]);
   for(let j=0;j<Math.min(h,6);j++)heart(n.g.position,j);}
-function interact(it){if(!it||VISIT.busy)return;if(it.run)it.run();else if(it.kind==='opensign')openShop();else if(it.kind==='machine')brew();else if(it.kind==='tops')openTops();else if(it.kind==='snack')takeSnack();else deliver(it);}
+function interact(it){if(!it||VISIT.busy)return;if(SCN.on){if(it===SCN)scnTap();return;}if(it.run)it.run();else if(it.kind==='opensign')openShop();else if(it.kind==='machine')brew();else if(it.kind==='tops')openTops();else if(it.kind==='snack')takeSnack();else deliver(it);}
 
 // 咖啡簿是一本書：每位客人一頁，上方的名字書籤點了直接翻到那位。
 // 電腦版一次攤開兩面（左：資料與故事，右：委託的小故事）；手機一次一面，按鈕或左右滑動翻頁
@@ -1501,6 +1519,7 @@ function has(id){const n=NPCS.find(x=>x.id===id);return !!n&&n.state==='resident
 function residents(){return NPCS.filter(n=>n.state==='resident');}
 function npcOut(n){if(n.state==='hidden'||n.id===VISIT.id)return false;   // 要去他家作客時，他先回家等
   if(n.state==='arriving')return true;
+  if(LGT.eve)return true;   // 去點燈的晚上，搬來的都到了
   if(n.id==='lulu')return NIGHT.on;if(NIGHT.on&&(n.id==='juno'||n.id==='pom'))return false;return true;}
 function canOrder(n){return n.state==='resident'&&npcOut(n)&&(!NIGHT.on||NIGHT_ORDER.includes(n.id));}
 function rewardHearts(h){hearts+=h;STATS.total+=h;DAY.earned+=h;$('hearts').textContent=hearts;if(!$('shop').classList.contains('hidden'))renderShop();}
@@ -1632,7 +1651,8 @@ function reqStatus(r){if(r.done)return '完成';
   if(r.type==='multi')return r.parts.every(q=>q.got>=q.need)?`拿去給 ${nameOf(r.who)}`:r.parts.map(q=>`${q.label} ${Math.min(q.got,q.need)}/${q.need}`).join('、');
   return r.stage===0?'先去郵局找 Pom 拿信':`把信交給 ${nameOf(r.to)}`;}
 function renderReqs(){const d=REQS.filter(r=>r.done).length;$('reqN').textContent=`${d}/${REQS.length}`;
-  $('reqList').innerHTML=REQS.length?REQS.map(r=>`<li class="${r.done?'done':''}"><b>${r.done?'✓':'○'}</b> ${r.text}<small>${reqStatus(r)}</small></li>`).join(''):'<li>今天沒有委託</li>';}
+  $('reqList').innerHTML=REQS.length?REQS.map(r=>`<li class="${r.done?'done':''}"><b>${r.done?'✓':'○'}</b> ${r.text}<small>${reqStatus(r)}</small></li>`).join(''):'<li>今天沒有委託</li>';
+  const h=lightHint(true);if(h)$('reqList').insertAdjacentHTML('afterbegin',`<li class="story"><b>★ ${LIGHT.title}</b> ${h}</li>`);}
 function reqHint(){
   if(CARRY)return `把${CARRY.label}拿去還給 ${nameOf(CARRY.target)}`;
   for(const r of REQS){if(r.done)continue;
@@ -1640,7 +1660,7 @@ function reqHint(){
     if(r.type==='visit'&&r.seen)return `回去告訴 ${nameOf(r.who)}`;
     if(r.type==='multi'&&r.parts.every(q=>q.got>=q.need))return `把東西拿去給 ${nameOf(r.who)}`;
     if(r.type==='letter'&&r.stage===1)return `把信交給 ${nameOf(r.to)}`;}
-  return '';}
+  return lightHint();}
 
 // ---- 隨機小事件 ----
 const EVENT={kind:null,done:true,armed:false};let CARRY=null;
@@ -1680,7 +1700,7 @@ function handleSpecial(n){let done=false;
       if(r.stage===0&&n.id==='pom'){r.stage=1;sayKeep(n,'這封信拜託你了！快遞！呃，是平信！',3.6);toast(`收到一封要給 ${nameOf(r.to)} 的信`);renderReqs();done=true;}
       else if(r.stage===1&&n.id===r.to){completeReq(r,n,pick(SECRETS[n.id]||['謝謝你送信來！']));done=true;}}}
   if(done){if(n.order&&tray.some(c=>c.d===n.order))return false;save();return true;}
-  return false;}
+  return lightTalk(n);}
 
 /* ---------- 打烊 ---------- */
 // 今天的訂單都送完了，托盤上還有做多、做錯沒人要的飲料：小泡自己喝掉（打烊小結會記一筆）
@@ -1702,6 +1722,7 @@ function showDaySummary(){const first=!DAY.closed;
   const go=Object.keys(VISITS).filter(canVisit);$('visitRow').classList.toggle('hidden',!go.length);$('visitRow').classList.toggle('many',go.length>1);$('visitRow').classList.toggle('lots',go.length>4);
   $('visitRow').innerHTML=(go.length>1?`<span>${NIGHT.on?'睡覺前':'打烊後'}，去誰家坐坐？</span>`:'')+go.map(id=>{const D=VISITS[id],v=V[id],t=id==='mori'&&mailReady()?'帶著舊信':v.last===DAY.n?'今天去過了':v.n?'':`${D.ta}在等你`;   // 只有一家時一顆大按鈕，兩家以上並排，五家以上排三欄
     return `<button class="act wide" type="button" data-who="${id}">${go.length>1?`${D.home}${t?`<small>${t}</small>`:''}`:v.n&&!(id==='mori'&&mailReady())?`去 ${D.home}坐坐`:`去 ${D.home}作客（${t}）`}</button>`;}).join('');
+  $('lightGo').classList.toggle('hidden',LGT.s!==3);$('lightGo').textContent=LIGHT.go;
   {const g=homeGuest(),nw=!V.home.inv;$('homeGo').textContent=nw?'看看樓上的空房間':g?`回樓上的房間（${npcOf(g).name} 來坐坐）`:'回樓上的房間';if(nw)$('dayList').insertAdjacentHTML('beforeend','<li>咖啡店樓上有一間空房間，鑰匙上寫著你的名字</li>');}
   if(mailReady())$('dayList').insertAdjacentHTML('beforeend','<li>小泡還保管著一封要給 Mori 的舊信</li>');
   if(!NIGHT.on){const near=Object.keys(VISITS).map(id=>({n:npcOf(id),D:VISITS[id]})).filter(({n,D})=>n.state==='resident'&&n.served>0&&n.served<D.need).sort((a,b)=>(a.D.need-a.n.served)-(b.D.need-b.n.served))[0];   // 最快會邀請你的那位
@@ -1724,9 +1745,11 @@ function newDay(first){
   NPCS.forEach(n=>{if(n.state==='resident'&&BIRTH[n.id]===CLOCK.doy)toast(`今天是 ${n.name} 的生日！送飲料心意加倍`,3.6);});
   if(REQS.length&&TUT.off)toast(`週報旁邊貼了 ${REQS.length} 張委託`,3);
   if(DAY.n<=2&&TUT.off)toast('早上咖啡店還沒開，可以先四處逛逛、撿清晨的露水。準備好了到門口翻牌開店',5);
+  if(lightReady())toast(LIGHT.start,3.6);faroSync();
   checkArrivals('day');save();}
 function startNight(){
   NIGHT.on=true;Object.assign(DAY,{total:4,spawned:0,done:0,earned:0,liked:0,items:0,pages:0,drank:0,over:false,overT:0,open:true,closed:false,bonus:0});
+  if(LGT.s===5)LGT.s=4;faroSync();
   resetNPCs(true);$('day').classList.add('hidden');spawnNightItems();checkArrivals('night');
   toast('夜間營業開始了，今晚有 4 張訂單');
   if(!NIGHT.taught){NIGHT.taught=true;toast('Vega 教你做「月光牛奶」：溫牛奶加一點蜂蜜',4);save();}
@@ -1762,6 +1785,7 @@ $('tipOff').addEventListener('click',()=>{TUT.off=true;tutHide();save();toast('�
 
 /* 目前目標 */
 function objective(){
+  if(SCN.on)return null;
   if(VISIT.id)return DOORS[VISIT.id];   // 正要去作客：帶路到他家門口
   if(!DAY.open&&!NIGHT.on)return OPEN_SIGN;
   if(PLAN.length){const st=planState();
@@ -1932,6 +1956,7 @@ try{const sv=JSON.parse(localStorage.getItem('dl-save')||'null');if(sv){hearts=s
   if(Array.isArray(sv.tut))sv.tut.forEach(k=>TUT.seen.add(k));else TUT.off=true;
   if(sv.INV)Object.keys(INV).forEach(k=>INV[k]=sv.INV[k]|0);if(sv.day)DAY.n=sv.day|0||1;NIGHT.taught=!!sv.nt;if(Array.isArray(sv.news))NEWS=sv.news.filter(e=>e&&newsTalk(e.id)&&Array.isArray(e.told));if(sv.letter|0){MAIL.day=sv.letter|0;mailDone();}
   for(const id in V){const o=sv.visit?.[id];if(o)V[id]={n:o.n|0,last:o.last|0,inv:!!o.inv,seen:(Array.isArray(o.seen)?o.seen:[]).filter(k=>placeOf(id).items[k])};}
+  if(sv.light&&MAIL.day){LGT.s=Math.max(0,Math.min(6,sv.light.s|0));LGT.d=sv.light.d|0;LGT.p=(Array.isArray(sv.light.p)?sv.light.p:[]).filter(k=>LIGHT.parts[k]);lightDone();}
   if(sv.home){const h=sv.home;for(const k in HS.use){[1,2,3].forEach(i=>{if(h.own?.includes?.(k+i))HS.own.push(k+i);});const u=h.use?.[k]|0;if(HS.own.includes(k+u))HS.use[k]=u;}HS.gifts=(Array.isArray(h.gifts)?h.gifts:[]).filter(g=>HOME.guests[g]);if(h.g)HS.g={day:h.g.day|0,id:HOME.guests[h.g.id]?h.g.id:null};}
   STATS.total=sv.tot??hearts;
   NPCS.forEach(n=>{const o=sv.npc?.[n.id]||(n.id==='vega'?sv.npc?.null:null);if(o){n.served=o.s|0;n.reqN=o.r|0;n.likeKnown=!!o.k;n.hintHeard=!!o.h;if(o.st)n.state=o.st;}else n.served=sv.served?.[n.id]|0;});}}catch(e){}
@@ -2350,7 +2375,7 @@ function npcSync(n){n.g.position.set(n.pos[0],n.pos[1],n.pos[2]);if(n.sh)n.sh.po
 // 客人在路上遇到時停下來聊兩句（台詞在 data.js 的 PAIR_TALK）。玩家在旁邊時不聊，客人會先跟玩家打招呼
 const PAIR_CD={};let chatCD=8;
 // 居民聊小鎮裝飾（台詞在 data.js 的 DECO_TALK／DECO_PAIR，買了才說）
-function newsTalk(id){return id==='letter'?LETTER.news:UP[id]?DECO_TALK[id]:null;}   // 舊信送到的消息也用同一套（id 是 letter）
+function newsTalk(id){return id==='letter'?LETTER.news:LIGHT.news[id]?LIGHT.news[id]:UP[id]?DECO_TALK[id]:null;}   // 舊信送到的消息也用同一套（id 是 letter）
 function decoNews(n){if(NIGHT.on&&n.id==='mori')return '';   // Mori 晚上在睡覺
   const say=e=>{const t=newsTalk(e.id)?.[n.id];return t?.new||(typeof t==='string'?t:'');},e=NEWS.find(e=>DAY.n-e.day<2&&!e.told.includes(n.id)&&say(e));if(!e)return '';
   e.told.push(n.id);return say(e);}
@@ -2396,6 +2421,7 @@ function playerVsNPC(p){for(const n of NPCS){if(!npcOut(n)||Math.abs(p.y-n.pos[1
 // 居民現在該播哪個動作（模型沒有的就往下一個找，最後是 idle）：
 // 走路 walk → 閒聊 chat → 有訂單 idle → 有送信委託 letter（Pom 找信）→ 黃昏與晚上 night（打瞌睡、望遠鏡、發光）→ 職業動作 busy
 function npcClip(n){const A=n.glb.acts;
+  if(LGT.eve)return SCN.sp===n&&A.chat?'chat':'idle';
   if(n.walking)return A.walk?'walk':'idle';
   if(n.faceT>0&&A.chat)return 'chat';
   if(n.order)return 'idle';
@@ -2405,9 +2431,10 @@ function npcClip(n){const A=n.glb.acts;
   return A.busy?'busy':'idle';}
 function npcMove(n,dt){
   const R=ROUTES[n.id];let face=null;
+  if(LGT.eve){n.walking=false;const to=SCN.on&&n.evRy!==undefined?n.evRy:Math.atan2(pos.x-n.pos[0],pos.z-n.pos[2]);let da=to-n.g.rotation.y;da=Math.atan2(Math.sin(da),Math.cos(da));n.g.rotation.y+=da*Math.min(1,dt*3);npcSync(n);return;}
   const pdx=pos.x-n.pos[0],pdz=pos.z-n.pos[2],pd=Math.hypot(pdx,pdz);
   const nearP=pd<2.8&&Math.abs(pos.y-n.pos[1])<1.6;
-  const stay=nearP||(NIGHT.on&&!NIGHT_WALK.includes(n.id))||DAY.overT>0||n.state!=='resident';
+  const stay=nearP||(NIGHT.on&&!NIGHT_WALK.includes(n.id))||DAY.overT>0||n.state!=='resident'||SCN.on&&SCN.hold.includes(n.id);
   n.walking=false;
   if(R&&!stay){
     if(n.wait>0)n.wait-=dt*(n.order?2.5:1);
@@ -2436,7 +2463,7 @@ for(const id of Object.keys(VISITS)){const [bk,side,ahead]=DOOR_AT[id],h=BLD[bk]
   DOORS[id]={kind:'door',id,name:VISITS[id].home,act:`進 ${VISITS[id].home}`,range:1.9,house:h.position.clone(),ip:at(ahead),top:at(2.4).setY(4.3+h.position.y),run:()=>enterRoom(id)};INTER.push(DOORS[id]);
   DOORS[id].ip.y=heightAt(DOORS[id].ip.x,DOORS[id].ip.z);}   // Vega 家在高台上
 $('visitRow').addEventListener('click',e=>{const id=e.target.closest('[data-who]')?.dataset.who;if(!id)return;unlockAudio();VISIT.id=id;$('day').classList.add('hidden');toast(`${npcOf(id).name} ${VISITS[id].go}`,3.2);});
-$('visitBack').addEventListener('click',()=>{if(!VISIT.room&&!VISIT.busy)VISIT.id=null;});
+$('visitBack').addEventListener('click',()=>{if(VISIT.room||VISIT.busy)return;if(VISIT.id==='deck')eveEnd(false);else VISIT.id=null;});
 // 畫面淡出 → 換場景 → 淡入
 function fadeTo(fn){VISIT.busy=true;target=null;targetIt=null;$('fade').classList.add('on');
   setTimeout(()=>{try{fn();}finally{requestAnimationFrame(()=>requestAnimationFrame(()=>{$('fade').classList.remove('on');VISIT.busy=false;}));}},420);}
@@ -2476,7 +2503,7 @@ function roomItems(R,id){
     ...R.spots.map(s=>({...s,look:s.id,run:()=>openLook(id,s.id)}))];
   R.items.forEach(it=>{if(!it.star)return;const m=new THREE.Sprite(new THREE.SpriteMaterial({map:lookTex,transparent:true,depthTest:false,depthWrite:false,toneMapped:false}));m.scale.setScalar(0.52);it.sp=m;R.over.add(m);});}
 // 這樣小物現在看到的內容：條件還沒到就用 alt
-function lookOk(id,c){if(id==='home')return !c||!c.gift||HS.gifts.length>0;const n=npcOf(id);return !c||(n.served>=(c.served||0)&&n.reqN>=(c.req||0)&&(!c.letter||MAIL.day>0));}
+function lookOk(id,c){if(id==='home')return !c||!c.gift||HS.gifts.length>0;const n=npcOf(id);return !c||(n.served>=(c.served||0)&&n.reqN>=(c.req||0)&&(!c.letter||MAIL.day>0)&&(!c.light||LGT.s>=4));}
 function memoOf(id,k){const it=VISITS[id].items[k];return it.next&&lookOk(id,it.next)?it.next.memo:it.memo;}
 function lookOf(id,k){const it=placeOf(id).items[k],ok=c=>lookOk(id,c);
   if(id==='home'&&k==='gifts'&&ok(it.alt))return {name:it.name,text:HS.gifts.map(g=>HOME.guests[g].gift.text).join('\n'),full:true};
@@ -2607,6 +2634,87 @@ function furnCam(dt,tall){const on=shown('furn'),n=VISIT.guest;P.g.visible=P.sh.
   if(!FURN.open){FURN.open=true;FURN.d=dist;FURN.p=pitch;}const f=VISIT.room.focus[FURN.slot],[fp,fy,fa]=FCAM[FURN.slot]||[0.5,0,0],k=Math.min(1,dt*5);dist+=((tall?9.5:7.6)-dist)*k;pitch+=(fp-pitch)*k;yaw+=(fa-yaw)*k;
   camT.lerp(tmpV.set(f.x*(tall?0.95:1)-(tall?0:1.4),f.y+fy-(tall?2.1:0.2),f.z*0.6+0.4),k);}
 
+/* ---------- 燈塔篇（對話在 data.js 的 LIGHT；大燈、雲橋、Faro 的長相在 lighthouse.js） ----------
+   舊信送到兩天後開始：Vega 問閃光的意思 → Mori 解開 → 向四位居民收集大燈的東西 → 打烊後大家去觀景台回答（eve）
+   → 隔天雲橋出現，Faro 來了，帶他去找 Mori → 之後每季第 5 天再來。進度在 LGT（存檔欄位 light） */
+const deckAt=(u,v)=>{const c=Math.cos(DECK.ang),s=Math.sin(DECK.ang);return [DECK.x+u*c-v*s,DECK.z+u*s+v*c];},deckRy=Math.PI/2-DECK.ang;   // 觀景台的座標：u 往外、v 往右；deckRy＝面向燈塔
+LAMPS=Light.build(THREE,{scene,mesh,rbox,cyl,sph,mat,glowT:LH.glow,DECK,at:deckAt,LH:LH_POS});LAMPS.parts(LGT.p);
+DOORS.deck={kind:'door',id:'deck',name:LIGHT.place,range:0,house:new THREE.Vector3(...[deckAt(9,0)].map(([x,z])=>[x,0,z])[0]),ip:new THREE.Vector3(deckAt(2.2,0.05)[0],0,deckAt(2.2,0.05)[1]),top:new THREE.Vector3(deckAt(2.2,0)[0],3.4,deckAt(2.2,0)[1])};
+
+// 演一段對話：L＝[[誰,句子]…]，誰寫 'lulu|pip' 表示 Lulu 還沒搬來就換 Pip；'@…' 是同時發生的事
+function scnStart(L,hold,end){Object.assign(SCN,{on:true,L,i:-1,hold,end,mode:'',lock:0,sp:null});target=null;targetIt=null;hold.forEach(id=>hush(who(id)));scnNext();}
+function who(id){return id==='faro'?FARO:npcOf(id);}
+function scnNext(){if(SCN.sp){hush(SCN.sp);SCN.sp.bkey='';}SCN.sp=null;SCN.mode='';let e=SCN.L[++SCN.i];
+  if(!e){SCN.on=false;const f=SCN.end;SCN.end=null;f&&f();return;}
+  if(e[0][0]==='@'){lightDo(e[0].slice(1));return;}
+  const n=e[0].split('|').map(who).find(n=>n===FARO||n&&n.state==='resident');if(!n){scnNext();return;}
+  hush(n);SCN.sp=n;n.say=e[1];n.sayT=99;n.keep=true;n.bkey='';SCN.t=2.4+e[1].length*0.17;}
+function scnAct(){return SCN.lock>0?'':SCN.mode==='press'?LIGHT.press[SCN.n]:'繼續聽';}
+function scnTap(){if(SCN.lock>0)return;if(SCN.mode==='press'){SCN.n++;LAMPS.light(1);chime([784+SCN.n*88]);SCN.lock=SCN.n<3?0.55:2.6;setTimeout(()=>LAMPS.light(0),420);if(SCN.n>=3)SCN.mode='sent';return;}scnNext();}
+function lightDo(k){
+  if(k==='press'){LGT.force=0;SCN.mode='press';SCN.n=0;SCN.t=1e9;return;}
+  if(k==='answer'){SCN.mode='answer';SCN.lock=5.2;SCN.t=0;SCN.n=0;return;}   // 燈塔閃四下
+  if(k==='joy'){LGT.s=4;LGT.d=DAY.n;lightDone();NEWS=[...NEWS,{id:'light',day:DAY.n+1,told:[]}];residents().forEach(n=>{n.joy=2.4;if(n.glb)oneShot(n,'happy');});oneShot(P,'happy');rewardHearts(LIGHT.reward);chime([523,659,784,1047,1319]);toast(`${LIGHT.done} +${LIGHT.reward} ♥`,4);save();SCN.lock=2.2;SCN.mode='pause';return;}
+  if(k==='meet'){[npcOf('mori'),FARO].forEach(n=>{n.joy=2.2;if(n.glb)oneShot(n,'happy');});rewardHearts(LIGHT.reward2);chime([523,659,784,988]);toast(`Faro 和 Mori 見到面了 +${LIGHT.reward2} ♥`,4);SCN.lock=1.8;SCN.mode='pause';return;}
+  if(k==='gift'){if(!HS.gifts.includes('faro'))HS.gifts.push('faro');V.home.seen=V.home.seen.filter(x=>x!=='gifts');toast(`Faro 送你「${HOME.guests.faro.gift.name}」，擺在你房間的層板上了`,4);save();scnNext();}}
+// 找居民說話時，有燈塔篇的事就先說（他有點單而且手上有他的飲料時，先送飲料）
+function lightTalk(n){if(!lightWant(n.id))return false;const L=t=>t.map(x=>[n.id,x]);n.faceT=0;
+  if(LGT.s===0)scnStart(L(LIGHT.vega),[n.id],()=>{LGT.s=1;LGT.d=DAY.n;renderReqs();save();});
+  else if(LGT.s===1)scnStart(L(LIGHT.mori),[n.id],()=>{LGT.s=2;LGT.d=DAY.n;npcThanks(n);toast(LIGHT.solved,5);renderReqs();save();});
+  else{const Q=LIGHT.parts[n.id];scnStart(L(Q.say),[n.id],()=>{LGT.p.push(n.id);LAMPS.parts(LGT.p);npcThanks(n);n.joy=1.2;chime([659,784,988]);toast(`${LIGHT.got}：${Q.name}`,3);
+    if(!lightNeed().length){LGT.s=3;LGT.d=DAY.n;toast(LIGHT.ready,4.6);}renderReqs();save();});}
+  return true;}
+function lightHint(list){const H=LIGHT.hint;
+  if(LGT.s===0)return lightReady()?H.ask:'';if(LGT.s===1)return H.mori;
+  if(LGT.s===2){const L=lightNeed();return list?`大燈還要 ${L.length} 樣東西：${L.map(id=>`${npcOf(id).name}（${LIGHT.parts[id].ask}）`).join('、')}`:`問問 <b>${L.map(id=>npcOf(id).name).join('、')}</b>，有沒有大燈能用的東西`;}
+  if(LGT.s===3)return H.eve;if(LGT.s===4)return faroDay()?H.bridge:'';return LGT.s===5?H.lead:'';}
+// 打烊後大家到觀景台
+const EVE_AT={mori:[2.7,-0.98,0.5],pip:[1.9,2.35,-0.35],juno:[0.7,3.3,-0.45],pom:[1.7,-2.5,0.35],vega:[0.5,-3.5,0.45],lulu:[-0.2,2.1,-0.2]};   // [往外, 往右, 轉一點面向中間]
+$('lightGo').addEventListener('click',()=>{unlockAudio();$('day').classList.add('hidden');VISIT.id='deck';fadeTo(()=>{LGT.eve=true;LGT.back=NPCS.map(n=>[...n.pos]);
+  for(const n of residents()){const [u,v,a]=EVE_AT[n.id],[x,z]=deckAt(u,v);n.pos[0]=x;n.pos[2]=z;n.pos[1]=heightAt(x,z);n.evRy=deckRy+a*0.8;n.g.rotation.y=n.evRy;hush(n);n.bkey='x';npcSync(n);}
+  envT=2;LAMPS.parts(LIGHT.need);toast(LIGHT.walk,3.4);});});
+function eveEnd(ok){fadeTo(()=>{LGT.eve=false;NPCS.forEach((n,i)=>{[n.pos[0],n.pos[1],n.pos[2]]=LGT.back[i];hush(n);n.bkey='x';npcSync(n);});LGT.force=-1;VISIT.id=null;envT=NIGHT.on?2:1;
+  if(ok)[pos.x,pos.z]=deckAt(-1.6,0);LAMPS.parts(LGT.p);renderReqs();save();});}
+// 點燈時的鏡頭：從大家左後方高一點的地方，看得到小泡、大燈和遠方的燈塔（手機畫面窄，退遠一點）
+function eveCam(dt){const tall=camera.aspect<1,[cx,cz]=deckAt(tall?-14:-10,tall?-2.6:-5),[tx,tz]=deckAt(tall?6:7.9,tall?-0.6:-1.5);LGT.cam=Math.min(1,LGT.cam+dt*0.5);const k=LGT.cam*LGT.cam*(3-2*LGT.cam);
+  camera.position.lerp(_fv.set(cx,tall?10.5:8,cz),k);_ft.copy(camT).lerp(tmpV.set(tx,tall?0.6:-0.1,tz),k);camera.lookAt(_ft);}
+function lightStep(dt){LAMPS.tick(dt,time);faroStep(dt);
+  if(LGT.eve&&!SCN.on&&!VISIT.busy&&LGT.s===3&&Math.hypot(DOORS.deck.ip.x-pos.x,DOORS.deck.ip.z-pos.z)<1.1){facing=deckRy;scnStart(LIGHT.eve,[],()=>eveEnd(true));}
+  if(!SCN.on)return;
+  if(LGT.eve){target=null;const [x,z]=deckAt(2.2,0.05),k=Math.min(1,dt*2);pos.x+=(x-pos.x)*k;pos.z+=(z-pos.z)*k;let d=deckRy-facing;d=Math.atan2(Math.sin(d),Math.cos(d));facing+=d*Math.min(1,dt*4);}   // 點燈時小泡站在大家中間
+  if(SCN.mode==='answer'){SCN.t+=dt;const a=[0.8,1.6,2.4,3.6],i=a.findIndex(x=>SCN.t>=x&&SCN.t<x+0.5);LGT.force=i>=0?1:0;if(i>=0&&SCN.n===i){SCN.n=i+1;toast(LIGHT.flash4[i],i<3?0.7:1.4);}}
+  if(SCN.lock>0){SCN.lock-=dt;if(SCN.lock<=0&&SCN.mode!=='press')scnNext();return;}
+  if(SCN.mode!=='press'&&(SCN.t-=dt)<=0)scnNext();}
+
+/* Faro：不是客人，不點單；在觀景台等 → 跟著小泡走 → 待在噴泉邊 */
+FARO=makeNPC({id:'faro',name:'Faro',pos:[0,0,0],look:[0,1],first:1e9,cfg:{ghost:{col:0xf3ead8,extra:(b,h)=>{const c=Light.hat(THREE,{rbox,cyl,sph,mesh,mat},0.52);h.add(c);const w=Light.beard(THREE,{sph});w.position.set(0,-0.12,0.6);h.add(w);}}}});
+Object.assign(FARO,{kind:'faro',range:2.0,say:'',sayT:0,keep:false,sayQ:[],trail:[],top:new THREE.Vector3(),said:[],here:false,run:()=>faroTalk()});Object.defineProperties(FARO,{act:{get(){return LGT.s===4?'和 Faro 打招呼':'和 Faro 聊聊';}},on:{get(){return FARO.here;}}});rigFor(FARO,FARO.cfg);INTER.push(FARO);
+function faroTalk(){if(LGT.s===4){scnStart(LIGHT.faro.map(t=>['faro',t]),[],()=>{LGT.s=5;FARO.trail=[];toast(LIGHT.lead,4);renderReqs();});return;}
+  const L=LGT.s===5?LIGHT.follow:LGT.s===6&&DAY.n>LGT.d&&!FARO.met?(FARO.met=true,LIGHT.hello):LIGHT.idle,f=L.filter(t=>!FARO.said.includes(t));hush(FARO);say(FARO,pick(f.length?f:L),4);FARO.said=[...FARO.said,FARO.say].slice(-4);FARO.joy=0.8;}
+// 換日、開始夜間營業、讀檔後：Faro 和雲橋今天在不在、在哪裡
+function faroSync(){if(!FARO)return;if(LGT.s===5&&!SCN.on)LGT.s=4;const on=faroDay(),n=FARO;LAMPS.bridge(on,LGT.s===6||saveReady===false);n.here=on;n.met=false;n.trail=[];hush(n);n.bkey='x';n.g.visible=n.sh.visible=on;n.bubble.visible=false;if(!on){n.col.h=-10;return;}
+  const [x,z]=LGT.s===6?M(2.3,10.3):deckAt(1.2,0);n.pos[0]=x;n.pos[2]=z;n.pos[1]=0;n.g.rotation.y=LGT.s===6?Math.atan2(0-x,7-z):deckRy+Math.PI;n.home=[...n.pos];npcSync(n);if(!n.glb&&!n.asked)faroModel();}
+async function faroModel(){const n=FARO;n.asked=true;   // Faro 來的時候才下載模型；讀不到就用程式畫的
+  for(const f of MC.FARO.files)try{const q=await fetch(`models/${f}.glb`,{cache:'no-cache'});if(!q.ok)continue;const ld=await gltfLoader(),gl=await new Promise(async(a,b)=>ld.parse(await q.arrayBuffer(),'',a,b));fixVertexColors(gl.scene);const hatG=Light.dressFaro(THREE,{rbox,cyl,sph,mesh,mat},gl.scene);
+    attachGLB(n,gl,MC.FARO);const md=n.glbModel,hb=md.getObjectByName('head');hatG.position.y+=MC.FARO.hat[1];hatG.position.z=MC.FARO.hat[2];hatG.scale.setScalar(MC.FARO.hat[3]);md.add(hatG);const w=Light.beard(THREE,{sph});w.position.set(...MC.FARO.beard);md.add(w);if(hb){hb.attach(hatG);hb.attach(w);}n.rig.scale.setScalar(MC.FARO.scale);return;}catch(e){console.warn('Faro 模型',e);}}
+function faroStep(dt){const n=FARO;if(!n.here)return;const pd=Math.hypot(pos.x-n.pos[0],pos.z-n.pos[2]);n.walking=false;let face=null;
+  if(LGT.s===5){const T=n.trail,l=T.at(-1);if(!l||Math.hypot(l[0]-pos.x,l[1]-pos.z)>0.4)T.push([pos.x,pos.z]);if(T.length>400)T.splice(0,T.length-400);   // 踩著小泡走過的路，慢慢跟上
+    if(pd>2&&!SCN.on){while(T.length>1&&Math.hypot(T[0][0]-n.pos[0],T[0][1]-n.pos[2])<0.3)T.shift();const dx=T[0][0]-n.pos[0],dz=T[0][1]-n.pos[2],d=Math.hypot(dx,dz)||1,st=Math.min(d,Math.max(2.2,Math.min(speed*1.15,(pd-1.4)*2))*dt);n.pos[0]+=dx/d*st;n.pos[2]+=dz/d*st;n.pos[1]=heightAt(n.pos[0],n.pos[2]);n.walking=true;face=Math.atan2(dx,dz);}
+    const m=npcOf('mori');if(!SCN.on&&!DAY.over&&Math.hypot(m.pos[0]-n.pos[0],m.pos[2]-n.pos[2])<4.2&&Math.hypot(m.pos[0]-pos.x,m.pos[2]-pos.z)<4.6){m.faceT=60;m.faceTo=[n.pos[0],n.pos[2]];
+      scnStart(LIGHT.meet,['mori'],()=>{LGT.s=6;LGT.d=DAY.n;m.faceT=0;n.home=[...n.pos];lightDone();NEWS=[...NEWS,{id:'bridge',day:DAY.n+1,told:[]}];renderReqs();save();});}}
+  if(SCN.on&&SCN.hold.includes('mori')){const m=npcOf('mori'),dx=m.pos[0]-n.pos[0],dz=m.pos[2]-n.pos[2],d=Math.hypot(dx,dz);face=Math.atan2(dx,dz);if(d>1.9){n.pos[0]+=dx/d*dt*1.3;n.pos[2]+=dz/d*dt*1.3;n.walking=true;}m.faceTo=[n.pos[0],n.pos[2]];}   // 見面時走到 Mori 旁邊
+  if(face===null&&pd<6)face=Math.atan2(pos.x-n.pos[0],pos.z-n.pos[2]);
+  if(face!==null){let da=face-n.g.rotation.y;da=Math.atan2(Math.sin(da),Math.cos(da));n.g.rotation.y+=da*Math.min(1,dt*(n.walking?6:3));}
+  if(LGT.s!==5&&!SCN.on&&pd<PLAYER_GAP&&pd>0.01&&!phasing){pos.x=n.pos[0]+(pos.x-n.pos[0])/pd*PLAYER_GAP;pos.z=n.pos[2]+(pos.z-n.pos[2])/pd*PLAYER_GAP;}
+  npcSync(n);n.col.h=-10;n.top.set(n.pos[0],n.pos[1]+4.6,n.pos[2]);
+  n.joy=Math.max(0,n.joy-dt);n.blinkT-=dt;if(n.blinkT<-0.12)n.blinkT=2+Math.random()*3;if(n.sayT>0&&(n.sayT-=dt)<=0)n.say='';
+  if(n.face)drawFace(n.face,n.joy>0?'love':'happy',n.blinkT<0);
+  if(n.glb){if(pd<4.5&&!n.near){n.near=true;if(!n.glb.lock)oneShot(n,'wave');}else if(pd>6)n.near=false;if(!n.glb.lock)playClip(n,n.walking&&n.glb.acts.walk?'walk':'idle');n.glb.mixer.update(dt);}
+  else n.body.position.y=(n.float?n.float+Math.sin(time*2.2)*0.08:0)+(n.joy>0?Math.abs(Math.sin(n.joy*9))*0.35:0);
+  if(LGT.s===4&&!n.say&&!SCN.on){n.say='你好？';n.sayT=1e9;n.bkey='';}
+  drawBubble(n);n.bubble.position.set(n.pos[0],n.pos[1]+3.7+Math.sin(time*2.5)*0.08,n.pos[2]);}
+faroSync();   // 讀檔時
+
 // 要去的那家門在房子背面時（Mori 家），走近就把鏡頭轉到看得到門的那一側，走遠再轉回來。自己拖曳過鏡頭就不再幫忙轉
 const DCAM={door:null,back:0,on:false};
 function doorCam(dt){const D=VISIT.id?DOORS[VISIT.id]:null,far=o=>Math.hypot(o.ip.x-pos.x,o.ip.z-pos.z),off=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
@@ -2690,7 +2798,7 @@ function step(){
   P.sh.position.set(pos.x,heightAt(pos.x,pos.z)+0.03,pos.z);const hs=1/(1+(pos.y-gH)*0.4);P.sh.scale.set(hs,hs,1);
 
   if(EVENT.armed&&!NIGHT.on&&DAY.done>=2&&!DAY.over)triggerEvent();
-  npcChat(dt);npcSeparate(dt);
+  if(!LGT.eve&&!SCN.on){npcChat(dt);npcSeparate(dt);}lightStep(dt);
   for(const n of NPCS){
     if(!npcOut(n)){if(n.g.visible){n.g.visible=false;n.bubble.visible=false;if(n.sh)n.sh.visible=false;n.bkey='x';}if(n.col)n.col.h=-10;n.order=null;continue;}
     if(!n.g.visible){n.g.visible=true;if(n.sh)n.sh.visible=true;n.bkey='x';}
@@ -2699,11 +2807,11 @@ function step(){
     n.joy=Math.max(0,n.joy-dt);n.blinkT-=dt;if(n.blinkT<-0.12)n.blinkT=2+Math.random()*3;
     if(n.sayT>0){n.sayT-=dt;if(n.sayT<=0){n.say='';n.keep=false;const q=n.sayQ.shift();if(q)sayKeep(n,...q);}}
     {const dN=Math.hypot(pos.x-n.pos[0],pos.z-n.pos[2]);n.chatT-=dt;
-     if(dN<5&&!n.say&&n.chatT<=0&&Math.abs(pos.y-n.pos[1])<1.6){const L=LINES[n.id];let t='';
+     if(dN<5&&!n.say&&n.chatT<=0&&!SCN.on&&!LGT.eve&&Math.abs(pos.y-n.pos[1])<1.6){const L=LINES[n.id];let t='';
        if(!n.greeted){n.greeted=true;t=(!NIGHT.on&&CLOCK.doy===BIRTH[n.id])?L.birthday:decoNews(n)||lineOf(n,NIGHT.on?'nightNear':'greet');}
        else if(!n.order)t=decoNews(n)||(Math.random()<0.35&&decoLine(n))||lineOf(n,NIGHT.on?'nightNear':(DAY.over||envT>0.8)&&L.dusk?'dusk':'idle');
        if(t){say(n,t,t.length>14?4.4:3.2);n.chatT=9+Math.random()*6;}}}
-    if(n.face)drawFace(n.face,n.joy>0?'love':'happy',(NIGHT.on&&n.id==='mori')||n.blinkT<0);
+    if(n.face)drawFace(n.face,n.joy>0?'love':'happy',(NIGHT.on&&n.id==='mori'&&!LGT.eve)||n.blinkT<0);
     if(n.glb){
       const near=Math.hypot(pos.x-n.pos[0],pos.z-n.pos[2]);
       // 主角靠近：今天第一次見面播 greet（Lulu 害羞縮小），之後揮手
@@ -2720,25 +2828,27 @@ function step(){
 
   nearest=null;let best=1e9;
   for(const it of INTER){if(it.kind==='npc'&&!npcOut(it))continue;if(it.kind==='door'&&it.id!==VISIT.id||it.on===false)continue;if(it.kind==='opensign'&&(DAY.open||NIGHT.on))continue;const d=Math.hypot(it.ip.x-pos.x,it.ip.z-pos.z);if(d<it.range&&Math.abs(it.ip.y-pos.y)<1.2&&d<best){best=d;nearest=it;}}
+  if(SCN.on)nearest=SCN;
   let act='';
-  if(nearest){if(nearest.act)act=nearest===EASEL&&!$('look').classList.contains('hidden')?'看好了':nearest.act;else if(nearest.kind==='opensign')act='翻牌開店';else if(nearest.kind==='machine'){const n=Math.min(needed().length,cap-tray.length);act=n?`沖煮 ${n} 杯`:trayStuck()?'喝掉一杯，重新沖煮':'看看咖啡機';}
+  if(nearest){if(nearest===SCN)act=scnAct();else if(nearest.act)act=nearest===EASEL&&!$('look').classList.contains('hidden')?'看好了':nearest.act;else if(nearest.kind==='opensign')act='翻牌開店';else if(nearest.kind==='machine'){const n=Math.min(needed().length,cap-tray.length);act=n?`沖煮 ${n} 杯`:trayStuck()?'喝掉一杯，重新沖煮':'看看咖啡機';}
     else if(nearest.kind==='tops')act='加配料';else if(nearest.kind==='snack')act=snackMax?'拿點心':'甜點櫃';
     else act=nearest.order?(tray.some(c=>c.d===nearest.order)?`把${DRINKS[nearest.order].name}交給 ${nearest.name}`:`${nearest.name} 想要${DRINKS[nearest.order].name}`):`和 ${nearest.name} 打招呼`;}
   if(act!==lastAct){lastAct=act;$('act').classList.toggle('hidden',!act);$('actTxt').textContent=act;}
 
   if(frame%10===0){const far=!atMach(),show=canPlan()&&(!far||PLAN.length>0);$('planBtn').classList.toggle('hidden',!show);if(show)$('planTxt').textContent=PLAN.length?'調整這趟':'安排這趟';
-    $('visitBack').classList.toggle('hidden',!VISIT.id||VISIT.busy);
+    $('visitBack').classList.toggle('hidden',!VISIT.id||VISIT.busy||SCN.on);
     if(!$('plan').classList.contains('hidden'))renderPlan();}
   // 導航
   const obj=objective();
   const objDist=obj?Math.hypot(obj.ip.x-pos.x,obj.ip.z-pos.z):0;
   const objName=obj?(obj.kind==='opensign'?'翻牌開店':obj.kind==='machine'?'咖啡機':obj.kind==='tops'?'配料台':obj.kind==='door'?obj.name:`${obj.name}・${DRINKS[obj.order].name}`):'';
   let hint;
-  if(obj&&obj.kind==='opensign')hint='';else if(VISIT.id)hint=objDist<2.2?`${PRESS}敲門進去`:`走到 <b>${obj.name}</b>門口（${Math.round(objDist)} 公尺）`;else if(DAY.over)hint=NIGHT.on?'今晚的訂單都送完了':'今天的訂單都送完了，準備打烊';else if(!obj&&reqHint())hint=reqHint();else if(!obj)hint=tray.length?'托盤上的飲料暫時沒人點，等等看':NIGHT.on?`今晚還有 ${DAY.total-DAY.spawned} 張訂單，高台上可能有流星屑`:`今天還有 ${DAY.total-DAY.spawned} 張訂單會來，四處逛逛、撿點東西吧`;
+  if(SCN.on||obj&&obj.kind==='opensign')hint='';else if(VISIT.id==='deck')hint=`走到<b>${obj.name}</b>（${Math.round(objDist)} 公尺），大家在等你`;else if(VISIT.id)hint=objDist<2.2?`${PRESS}敲門進去`:`走到 <b>${obj.name}</b>門口（${Math.round(objDist)} 公尺）`;else if(DAY.over)hint=NIGHT.on?'今晚的訂單都送完了':'今天的訂單都送完了，準備打烊';else if(!obj&&reqHint())hint=reqHint();else if(!obj)hint=tray.length?'托盤上的飲料暫時沒人點，等等看':NIGHT.on?`今晚還有 ${DAY.total-DAY.spawned} 張訂單，高台上可能有流星屑`:`今天還有 ${DAY.total-DAY.spawned} 張訂單會來，四處逛逛、撿點東西吧`;
   else if(obj.kind==='machine')hint=objDist<2.2?PRESS+'沖煮飲料':`跟著綠色箭頭走到<b>咖啡機</b>（${Math.round(objDist)} 公尺）`;
   else if(obj.kind==='tops')hint=objDist<1.3?PRESS+'加委託要的配料':'有人指定配料，先到右邊的<b>配料台</b>';
   else hint=objDist<2.2?`${PRESS}把飲料交給 ${obj.name}`:`${planNo(obj)?`這趟還有 ${PLAN.length} 站：`:''}把<b>${DRINKS[obj.order].name}</b>送給 ${obj.name}（${Math.round(objDist)} 公尺）`;
   if(obj&&obj.kind==='opensign')hint=objDist<2.2?PRESS+'翻牌開店':(reqHint()||`準備中：想逛就逛，準備好了到咖啡店門口<b>翻牌開店</b>（${Math.round(objDist)} 公尺）`);
+  if(SCN.on)hint=SCN.mode==='press'?LIGHT.pressHint:SCN.lock>0?'……':`${PRESS}聽下一句`;
   if(hint!==lastHint){lastHint=hint;$('hint').innerHTML=hint;}
   marker.visible=label.visible=!!obj;
   if(obj){marker.position.set(obj.top.x,obj.top.y+Math.sin(time*3)*0.18,obj.top.z);marker.rotation.y=time*1.5;
@@ -2751,7 +2861,7 @@ function step(){
       const x=pos.x+dx*d,z=pos.z+dz*d;c.position.set(x,Math.max(heightAt(x,z),pos.y>1?pos.y:0)+0.08,z);c.rotation.y=ang;
       c.material.opacity=0.85*(1-i/6)*(0.6+0.4*Math.sin(time*6-i*0.9));});}
   else chevs.forEach(c=>c.visible=false);
-  const ringAt=nearest||null;
+  const ringAt=SCN.on?null:nearest||null;
   ring.visible=!!ringAt;if(ringAt){ring.position.set(ringAt.ip.x,ringAt.ip.y+0.06,ringAt.ip.z);const sc=1+Math.sin(time*4)*0.08;ring.scale.set(sc,sc,1);}
   const needM=obj===MACH||obj===OPEN_SIGN;const pulse=needM?0.7+Math.sin(time*4)*0.5:0.2;
   glowMat.emissiveIntensity=pulse+0.4;beacon.material.emissiveIntensity=needM?1.5+Math.sin(time*4):0.4;mLight.intensity=3+(needM?pulse*6:0);
@@ -2792,19 +2902,19 @@ function step(){
   // 建築模型：靠近就開門；吊牌、風向標、觀星塔圓頂（晚上）會動
   for(const b of GLB_BLD)Parts.autoDoor(b.root,pos);
   Parts.update(dt,{wind:CLOCK.weather==='rain'?1.7:CLOCK.weather==='snow'?1.3:1,night:NIGHT.on});
-  if(LH.light){const n_=Math.max(0,Math.min(1,envT-1)),pl=Math.pow(Math.max(0,Math.sin(time*1.6)),6);LH.light.material.opacity=0.25+0.75*pl;LH.light.scale.setScalar(6+n_*8+pl*5);LH.dots.forEach((d,i)=>{d.material.opacity=(0.15+0.25*n_)*(0.5+0.5*Math.sin(time*2-i*0.6));});}
+  if(LH.light){const n_=Math.max(0,Math.min(1,envT-1)),pl=LGT.k+=((LGT.force>=0?LGT.force:Light.flash(time))-LGT.k)*Math.min(1,dt*13);LH.light.material.opacity=0.25+0.75*pl;LH.light.scale.setScalar(6+n_*8+pl*5);LH.dots.forEach((d,i)=>{d.material.opacity=(0.15+0.25*n_)*(0.5+0.5*Math.sin(time*2-i*0.6));});}
   if(DAY.over&&DAY.overT>0){DAY.overT-=dt;if(DAY.overT<=0)showDaySummary();}
   if(DAY.closed&&!VISIT.id&&!VISIT.busy&&frame%15===0&&PANELS.every(k=>$(k).classList.contains('hidden')))showDaySummary();   // 選好下一步之前，小結不會不見
   autoSaveT-=dt;if(autoSaveT<=0){autoSaveT=5;save();}
   if(frame%10===0){$('dayPill').textContent=`${SEASONS[CLOCK.season].name}・第 ${DAY.n} 天 · ${NIGHT.on?'夜':(envT<0.2?'清晨':envT<0.5?'上午':envT<0.8?'午後':'黃昏')+' · '+WEATHER[CLOCK.weather]} · ${DAY.open||NIGHT.on?DAY.done+'/'+DAY.total:'準備中'}`;$('spiritBar').style.width=(spirit/spiritMax*100)+'%';document.querySelector('.spirit').classList.toggle('full',spirit>=spiritMax&&!phasing);document.querySelector('.spirit').classList.toggle('low',exhausted);}
   camT.lerp(tmpV.set(pos.x,pos.y+1.2,pos.z),Math.min(1,dt*6));
   {const on=onDeck(pos.x,pos.z)&&pos.y<1.5;scenic+=((on?1:0)-scenic)*Math.min(1,dt*1.2);if(on&&!wasDeck)deckTurn=true;wasDeck=on;if(down&&down.drag)deckTurn=false;
-   if(on&&!deckToast){deckToast=true;toast(MAIL.day?LETTER.after.deck:'雲海裡的燈塔……浮島就是繫在那裡。Mori 等的信，就是從那邊寄出來的',4.5);}
+   if(on&&!deckToast&&!LGT.eve){deckToast=true;toast(LGT.s>=4?LIGHT.deck:MAIL.day?LETTER.after.deck:'雲海裡的燈塔……浮島就是繫在那裡。Mori 等的信，就是從那邊寄出來的',4.5);}
    if(on&&deckTurn){const ty=Math.atan2(-Math.cos(DECK.ang),-Math.sin(DECK.ang));let da=Math.atan2(Math.sin(ty-yaw),Math.cos(ty-yaw));yaw+=da*Math.min(1,dt*0.9);}}
   doorCam(dt);
   const pe=pitch*(1-scenic)+0.42*scenic,de=dist*(1-scenic*0.15);
   camera.position.set(camT.x+Math.sin(yaw)*Math.cos(pe)*de,camT.y+Math.sin(pe)*de,camT.z+Math.cos(yaw)*Math.cos(pe)*de);
-  camera.lookAt(camT);
+  if(LGT.eve&&SCN.on)eveCam(dt);else{LGT.cam=0;camera.lookAt(camT);}
   // 太陽跟著一天的進度走：清晨從東邊低低的升起，中午最高，黃昏落到西邊（影子早晚比較長）
   {const t=Math.min(1,envT),az=-0.5+t*2.4,h=13+21*Math.sin(Math.PI*(0.12+t*0.76));sun.position.set(camT.x+Math.cos(az)*22,h,camT.z+Math.sin(az)*22);}sun.target.position.set(camT.x,0,camT.z);
   {_fv.set(pos.x,pos.y+1.1,pos.z);const dist=camera.position.distanceTo(_fv);_fray.origin.copy(camera.position);_fray.direction.copy(_fv).sub(camera.position).normalize();
@@ -2816,7 +2926,7 @@ function step(){
   renderer.autoClear=false;renderer.clearDepth();renderer.render(overlay,camera);renderer.autoClear=true;
   requestAnimationFrame(step);}
 document.fonts?.ready.then(()=>{NPCS.forEach(n=>n.bkey='redraw');labelTxt='';signs.forEach(s=>{s.m.material.map=textTex(...s.args);s.m.material.needsUpdate=true;});});
-window.__game={setHearts(v){hearts=v;$('hearts').textContent=v;},HS,FURN,homeGuest,homeSleep,newDay,TUT,lineOf,CLOCK,showLook,MAIL,EASEL,DCAM,mailReady,view(p,d){pitch=p;dist=d;},get yaw(){return yaw;},set yaw(v){yaw=v;},VISIT,V,DOORS,TALK,enterRoom,leaveRoom,lookOf,Rooms,showDaySummary,interact,get nearest(){return nearest;},renderer,camera,bubbleLines,get NEWS(){return NEWS;},buy,decoNews,decoLine,wrapText,npcChat,npcOut,PLAN,openPlan,planState,handleSpecial,onSpecial,reqCredit,renderBook,PAIR_CD,openShop,OPEN_SIGN,REQS,EVENT,STATS,genReqs,triggerEvent,checkArrivals,residents,COL,ROUTES,NEWPATHS,TREES,DECK,pos,NPCS,tray,MACH,objective,UP,DAY,INV,ITEMS,CLOCK,NIGHT,startNight,newDay,setClock,applySeason,deliver,brew,TOPS};
+window.__game={P,LGT,SCN,LIGHT,get FARO(){return FARO;},LAMPS,Light,faroSync,lightWant,deckAt,set envT(v){envT=v;},setHearts(v){hearts=v;$('hearts').textContent=v;},HS,FURN,homeGuest,homeSleep,newDay,TUT,lineOf,CLOCK,showLook,MAIL,EASEL,DCAM,mailReady,view(p,d){pitch=p;dist=d;},get yaw(){return yaw;},set yaw(v){yaw=v;},VISIT,V,DOORS,TALK,enterRoom,leaveRoom,lookOf,Rooms,showDaySummary,interact,get nearest(){return nearest;},renderer,camera,bubbleLines,get NEWS(){return NEWS;},buy,decoNews,decoLine,wrapText,npcChat,npcOut,PLAN,openPlan,planState,handleSpecial,onSpecial,reqCredit,renderBook,PAIR_CD,openShop,OPEN_SIGN,REQS,EVENT,STATS,genReqs,triggerEvent,checkArrivals,residents,COL,ROUTES,NEWPATHS,TREES,DECK,pos,NPCS,tray,MACH,objective,UP,DAY,INV,ITEMS,CLOCK,NIGHT,startNight,newDay,setClock,applySeason,deliver,brew,TOPS};
 $('load').remove();
 requestAnimationFrame(step);
 }

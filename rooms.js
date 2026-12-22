@@ -5,6 +5,7 @@
 // 新增一間：BUILD 加一個函式，回傳 {seat, host, ...}，再到 data.js 的 VISITS 加文字、index.html 的 DOOR_AT 加門口位置。
 
 import * as Home from './home.js';   // 小泡自己的房間
+import {flash} from './lighthouse.js';   // 燈塔閃光的節奏（小鎮和每扇窗都一樣）
 let T,H;
 const DEG=Math.PI/180,made={};
 export function init(three,helpers){T=three;H=helpers;}
@@ -169,7 +170,7 @@ function rod(parent,a,b,r0,r1,c,seg=12){const A=new T.Vector3(...a),B=new T.Vect
 /* ---------- 各家房間 ---------- */
 const BUILD={
   // 小泡自己的房間（咖啡店樓上）：家具和紀念品都在 home.js
-  home(){return Home.build(T,H,{shell,door,spot,group,glowMat,rod,lamp,drawView});},
+  home(){return Home.build(T,H,{shell,door,spot,group,glowMat,rod,lamp,drawView,flash});},
   // Mori 家：爐子、書桌、停住的大鐘、看得到燈塔的圓窗、床、放相框的矮櫃，中間是喝茶的小圓桌
   mori(){
     const R=shell({w:4.3,back:-3.8,front:3.2,h:3.3,wall:0xf1e6cf,panel:0x8fae92,floor:[0xc79a6c,0xbf9165,0xcda477,0xb98a5e],bg:0x4a4a5e});
@@ -230,7 +231,7 @@ const BUILD={
      const v=mesh(new T.CircleGeometry(0.8,40),new T.MeshBasicMaterial({map:R.view,toneMapped:false}),0,2.05,0.03,g);v.castShadow=v.receiveShadow=false;
      const fr=mesh(new T.TorusGeometry(0.82,0.085,12,44),H.mat(wood),0,2.05,0.06,g);rbox(0.05,1.6,0.05,wood,0,1.25,0.06,g,0.015);rbox(1.6,0.05,0.05,wood,0,2.03,0.06,g,0.015);
      R.beam=mesh(new T.CircleGeometry(0.075,16),new T.MeshBasicMaterial({color:0xffe6a0,transparent:true,toneMapped:false}),0.3,2.17,0.045,g);R.beam.castShadow=false;
-     R.tick.push((dt,t)=>{const p=Math.pow(Math.max(0,Math.sin(t*1.6)),6);R.beam.material.opacity=0.35+0.65*p;R.beam.scale.setScalar(0.7+p*0.8);});
+     R.tick.push((dt,t)=>{const p=flash(t);R.beam.material.opacity+=(0.3+0.7*p-R.beam.material.opacity)*Math.min(1,dt*14);R.beam.scale.setScalar(p?1.45:0.75);});
      rbox(1.7,0.09,0.42,wood,0,1.1,0.2,g,0.03);[-0.6,0.6].forEach(x=>rbox(0.08,0.2,0.26,woodD,x,0.92,0.14,g,0.02));
      [-1,1].forEach(s=>{for(let i=0;i<3;i++){const c=cyl(0.085,0.12,1.75,0xd98f7e,s*(0.88+i*0.14),1.22,0.13,g,10);c.scale.z=0.6;}});cyl(0.03,0.03,2.6,0xe7c46b,0,0,0,g,8).rotation.z=Math.PI/2;g.children.at(-1).position.set(0,3.02,0.14);
      R.stones=group(g,0,1.19,0.24);[[-0.58,0.13],[-0.32,0.1],[-0.08,0.14],[0.2,0.11],[0.44,0.12],[0.64,0.09]].forEach(([x,r],i)=>{const s=sph(r,[0xe2dcd0,0xcfc8ba,0xf2eee4,0xd8d6d2][i%4],x,r*0.62,(i%2)*0.05,R.stones,16);s.scale.set(1.2,0.66,1);});
@@ -405,7 +406,7 @@ const BUILD={
     {const g=group(S,0.95,0,-3.8);R.view=H.canvasTex(320,320,()=>{});const v=mesh(new T.CircleGeometry(1.32,48),new T.MeshBasicMaterial({map:R.view,toneMapped:false}),0,2.2,0.03,g);v.castShadow=v.receiveShadow=false;
      mesh(new T.TorusGeometry(1.35,0.11,12,56),H.mat(wood),0,2.2,0.06,g);mesh(new T.TorusGeometry(1.24,0.03,8,56),H.mat(gold),0,2.2,0.1,g);rbox(0.06,2.6,0.06,wood,0,0.9,0.06,g,0.02);rbox(2.6,0.06,0.06,wood,0,2.17,0.06,g,0.02);
      const [b,b2]=[0.05,0.17].map((r,i)=>{const m=mesh(new T.CircleGeometry(r,20),new T.MeshBasicMaterial({color:0xffe9ae,transparent:true,toneMapped:false}),-0.62,1.65,0.045+i*0.003,g);m.castShadow=false;return m;});
-     R.tick.push((dt,t)=>{const p=t%7,on=[0,0.7,1.4,3.0,3.7].some(a=>p>=a&&p<a+0.38);b.material.opacity+=((on?1:0.12)-b.material.opacity)*Math.min(1,dt*14);b.scale.setScalar(on?1.35:0.8);b2.material.opacity=Math.max(0,b.material.opacity-0.12)*0.42;});}
+     R.tick.push((dt,t)=>{const on=flash(t);b.material.opacity+=((on?1:0.12)-b.material.opacity)*Math.min(1,dt*14);b.scale.setScalar(on?1.35:0.8);b2.material.opacity=Math.max(0,b.material.opacity-0.12)*0.42;});}
 
     // 望遠鏡：沒有對著星星，對著高台的樓梯
     {const g=group(S,0.95,0,-2.3);[[-0.42,0.3],[0.42,0.3],[0,-0.42]].forEach(([x,z])=>rod(g,[x,0,z],[0,1.25,0],0.045,0.035,woodD,8));sph(0.1,gold,0,1.27,0,g,12);
