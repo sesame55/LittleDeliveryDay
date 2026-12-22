@@ -10,7 +10,7 @@
 
 ## 檔案
 - `index.html`：遊戲的畫面結構與主程式（一個 ES module）。Three.js r170 透過 importmap 從 cdn.jsdelivr.net 載入，沒有建置步驟。
-- `data.js`：文字與設定資料（飲料、配料、客人最愛、故事 `STORIES`、生日、台詞 `LINES`、季節與節日 `SEASONS`、天氣、收集物名稱、新居民入住與信件）。只放純資料，不依賴程式；index.html 用 `import {…} from './data.js'` 取用。改台詞、故事優先改這裡。
+- `data.js`：文字與設定資料（飲料、配料、客人最愛、故事 `STORIES`、生日、台詞 `LINES`、季節與節日 `SEASONS`、天氣、收集物名稱、新居民入住與信件、居民聊裝飾 `DECO_TALK`／`DECO_PAIR`）。只放純資料，不依賴程式；index.html 用 `import {…} from './data.js'` 取用。改台詞、故事優先改這裡。
 - `decor.js`：小店買得到的小鎮裝飾（花圃、彩旗、露天座位、鞦韆、熱氣球；流星屑換的月亮燈、星星小路、螢火蟲、許願樹）的長相、位置與動態。名稱與價格在 index.html 的 `SHOP`（`deco(...)`，`sec` 決定分區標題），等級存在 `UP`。買了才蓋（`set`）；位置 `AT` 是**放大後的實際座標**，不用再套 `M`。靜態零件由 `bake` 依材質合併，會動的群組標 `userData.move`；材質名稱 `Glow_` 開頭晚上變亮、`Season_` 開頭隨季節換色。新增裝飾：`UP` 加 id、`SHOP` 加一行、`decor.js` 的 `AT`／`where`／`BUILD` 各加一項，並確認不擋客人路線與撿拾點。
 - `plan.js`：「安排這趟」分配杯子的規則，純計算（`reserved` 留給別人委託的杯子、`pickCup` 替一位客人挑杯子、`assign` 照順序分給整份名單）。
 - `model-config.js`：模型設定，純資料。角色（`CHARACTERS`：檔案順序、頭高、動作名稱、托盤掛點名稱、表情微調 `face`）、道具清單 `PROPS`、發光道具 `GLOW_PROPS`、物品對照（`TOP_MODELS`／`ITEM_MODELS`／`SPECIAL_MODELS`）、托盤與杯子（`TRAY`）、建築清單 `BUILDINGS`（`at`＝取代 `BLD` 哪一棟，或 `pos`；`smoke`＝煙囪位置）、咖啡店擺設 `CAFE_INSIDE`、裝飾 `DECO`、外圈地標 `LANDMARKS`。index.html 以 `import * as MC` 取用；角度一律寫「度」，程式乘 `DEG`。新增或換模型、微調位置先改這裡；各棟建築額外要做的事（切正面牆、招牌、拿掉舊木箱）留在 index.html 的 `BLD_HOOKS`。
@@ -59,6 +59,7 @@
 - 地圖放大（`MS=1.2`，「地形與碰撞」區塊）：程式裡的座標都還是放大前的數字，擺放時經過 `M(x,z)`／`MP(list)` 換算；咖啡店整組不動。房子、高台＋樓梯、池塘、果園、花田、風車、觀景台用 `rigid(錨點x,錨點z,()=>{…})` 整塊移到「錨點 × MS」（塊內相對位置不變，碰撞、炊煙、淡出範圍一起移），其範圍列在 `RIGID`。樹、路燈、客人位置與路線、收集點、事件點、小地圖都經過 `M`；路面整片放大，`onPath` 用放大前的座標判斷。新增擺放東西時照放大前的座標寫，再套 `M` 或 `rigid`。
 - 每日委託（`genReqs`）：每天從當天可能出現的委託抽 2～3 個，用 `rand01(天數…)` 決定，同一天重開結果一樣。說法、數量、要的東西會依季節（`CLOCK.season`）與天氣（`CLOCK.weather`）變化；撿拾點在 `FETCH_SPOTS`（樹下的橡實／紅葉／松果由 `TREES` 算出），外觀在 `specialMesh`。
 - 委託小故事、特別委託、客人閒聊：完成某位客人的委託會累計 `n.reqN`（存檔欄位 `r`），到 `REQ_STORY_AT` 次數就在咖啡簿解鎖 `REQ_STORIES` 的一頁（`reqCredit`）。每季第 4 天加一個 ★ 特別委託（`SPECIALS`，type `multi`，要兩種東西，獎勵 15）。兩位客人在路上相距 2.6 m 內、玩家不在旁邊時會停下來聊兩句（`npcChat`，台詞 `PAIR_TALK`，key 是兩個 id 依字母排序用 `+` 連接）。
+- 居民聊裝飾（`DECO_TALK`、`DECO_PAIR` 在 data.js；`decoNews`、`decoLine` 在 index.html）：買了裝飾才會說。買後兩天內每位居民第一次遇到主角會說 `new`（紀錄在 `NEWS`，存檔欄位 `news`；生日台詞優先）；之後閒聊約三分之一機會說 `say`／`dusk`（傍晚）／`night`（夜間營業）。兩位居民路上聊天時約一半機會聊裝飾。會發光的（月亮燈、星星小路、螢火蟲）只寫 `dusk`／`night`。新增裝飾時在 `DECO_TALK` 加一項，一句最多約 24 字（泡泡三行）。
 - 避讓（`npcSteer`、`npcSeparate`、`playerVsNPC`）：客人走路時前方 2.2 m 內有人會往旁邊偏（迎面時都往自己右手邊閃）；中心距離小於 `NPC_GAP`（1.2 m）就每幀輕輕推開，走路的那位讓比較多，會推下高台或樓梯的不推；目的地被人站著時，被擋超過 1.2 秒就算到了（`blockT`）。主角離客人小於 `PLAYER_GAP`（1.05 m）會被推回，穿牆時可以穿過。
 - 天色（`ENVK`、`updateEnv`）：`envT` 跟著送貨進度（送了幾杯／今天總杯數）從 0 清晨走到 1 黃昏，夜間營業是 2。太陽位置在主迴圈依 `envT` 由東移到西；黃昏（`dusk`）時路燈與窗戶先亮一點；晴天清晨有薄霧。沒有真實時間的計時。
 - 存檔：localStorage `dl-save`（v5：愛心、升級、收集物、天數、客人進度，加上 `cur`＝今天進行到一半的狀態：訂單、托盤、委託進度、地上的東西、夜間營業、是否已打烊，由 `snapDay`／`restoreDay` 處理；每 5 秒與關頁時自動存。舊存檔沒有 `cur` 就重新開始那一天）；IndexedDB `dl-models`（手動載入過的 GLB）。

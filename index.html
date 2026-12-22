@@ -145,7 +145,7 @@ setTimeout(()=>{const l=document.getElementById('load');if(l)l.textContent='Thre
 import * as THREE from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import * as Parts from './movable.js';
-import {DRINKS,DK,TOPS,LIKES,STORIES,BIRTH,STORY_AT,LINES,SEASONS,WEATHER,ITEMN,HOME_NAME,ARRIVALS,SECRETS,REQ_STORY_AT,REQ_STORIES,SPECIALS,PAIR_TALK} from './data.js';   // 文字與設定資料（台詞、故事、季節…）
+import {DRINKS,DK,TOPS,LIKES,STORIES,BIRTH,STORY_AT,LINES,SEASONS,WEATHER,ITEMN,HOME_NAME,ARRIVALS,SECRETS,REQ_STORY_AT,REQ_STORIES,SPECIALS,PAIR_TALK,DECO_TALK,DECO_PAIR} from './data.js';   // 文字與設定資料（台詞、故事、季節…）
 import * as Decor from './decor.js';   // 小店買的小鎮裝飾：長相、位置
 import * as Plan from './plan.js';   // 「安排這趟」的規則：杯子怎麼分給客人
 import * as MC from './model-config.js';   // 模型設定：檔名清單、角色資料、各模型的擺放位置
@@ -882,7 +882,8 @@ const NPCS=[
    story:STORIES.pom},
 ].map(makeNPC);
 
-function wrapText(g,t,maxW){const out=[];let cur='';for(const ch of t){if(cur&&!'。，、！？…」）～'.includes(ch)&&g.measureText(cur+ch).width>maxW){out.push(cur);cur=ch;}else cur+=ch;}if(cur)out.push(cur);return out;}
+// 依寬度換行：標點不放在行首；「……」當成一整個，放不下就移到下一行開頭
+function wrapText(g,t,maxW){const out=[];let cur='';for(const ch of t.match(/…+|[^…]/gu)||[]){if(cur&&!'。，、！？」）～'.includes(ch)&&g.measureText(cur+ch).width>maxW){out.push(cur);cur=ch;}else cur+=ch;}if(cur)out.push(cur);return out;}
 function bubbleFrame(g){
   g.clearRect(0,0,320,190);
   g.fillStyle='rgba(40,50,40,.18)';g.beginPath();g.roundRect(14,16,296,136,38);g.fill();
@@ -899,7 +900,8 @@ function drawBubble(n){
   if(txt){g.fillStyle='#2e3a31';g.textAlign='center';g.textBaseline='middle';
     let fs=38;g.font=`700 ${fs}px "Noto Sans TC",sans-serif`;let L=wrapText(g,txt,262);
     if(L.length>2){fs=29;g.font=`700 ${fs}px "Noto Sans TC",sans-serif`;L=wrapText(g,txt,266);}
-    L=L.slice(0,3);L.forEach((l,i)=>g.fillText(l,158,77+(i-(L.length-1)/2)*fs*1.22));n.bt.needsUpdate=true;return;}
+    L=L.slice(0,3);const wide=Math.max(...L.map(l=>g.measureText(l).width));if(wide>268){fs*=268/wide;g.font=`700 ${fs}px "Noto Sans TC",sans-serif`;}   // 還是太寬就縮小一點，不凸出泡泡
+    L.forEach((l,i)=>g.fillText(l,158,77+(i-(L.length-1)/2)*fs*1.22));n.bt.needsUpdate=true;return;}
   g.fillStyle='#ffffff';g.strokeStyle='#5b4a3a';g.lineWidth=4;
   g.beginPath();g.moveTo(40,46);g.lineTo(94,46);g.lineTo(88,118);g.lineTo(46,118);g.closePath();g.fill();g.stroke();
   g.fillStyle=DRINKS[n.order].band;g.fillRect(44,70,46,20);
@@ -1096,6 +1098,8 @@ MP([[3.3,4.2],[-3.3,4.2],[3.3,9.8],[-3.3,9.8]]).forEach(([x,z])=>{cyl(0.12,0.16,
 /* 小店 */
 const UP={tray:0,speed:0,spirit:0,snack:0,bag:0,lights:0,wreath:0,chime:0,lamps:0,
   flower:0,flags:0,terrace:0,swing:0,balloon:0,moon:0,stars:0,flies:0,wish:0};   // 小鎮裝飾（decor.js）
+// 最近買的裝飾 [{id,day:買的那天,told:[已經說過感想的居民]}]，買了兩天內每位居民會各說一次感想（decoNews）。讀檔時就要用到，所以放在這裡
+let NEWS=[];
 Decor.init(THREE,{scene,mesh,rbox,cyl,sph,mat,canvasTex,addCol,addGlow,addFader:(g,min)=>{addFader(g);FADERS.at(-1).min=min;}});
 const deco=(id,name,desc,costs,cur)=>({id,name,desc,costs,cur,sec:cur?'night':'town',apply:l=>Decor.set(id,l)});
 // sec：小店裡的分區標題（沒寫就是最上面的升級）
@@ -1129,7 +1133,7 @@ function renderShop(){
     return `${head}<div class="shopi"><b>${it.name}${lv}</b><button type="button" data-buy="${it.id}" ${max||have(it.cur)<cost?'disabled':''}>${max?'已完成':cost+unit(it.cur)}</button><small>${it.desc}</small></div>`;}).join('');}
 function buy(id){const it=SHOP.find(x=>x.id===id);const l=UP[id];if(l>=it.costs.length||have(it.cur)<it.costs[l])return;
   if(it.cur)INV[it.cur]-=it.costs[l];else hearts-=it.costs[l];
-  UP[id]=l+1;it.apply(UP[id]);$('hearts').textContent=hearts;renderShop();renderTray();save();
+  UP[id]=l+1;it.apply(UP[id]);if(DECO_TALK[id])NEWS=[...NEWS.filter(e=>e.id!==id&&DAY.n-e.day<2),{id,day:DAY.n,told:[]}];$('hearts').textContent=hearts;renderShop();renderTray();save();
   toast(`買到了：${it.name}`);chime([523,659,784,1047]);poof(Decor.where(id,UP[id])||P.g.position);}
 
 /* ---------- 日夜、季節、天氣特效 ---------- */
@@ -1219,7 +1223,7 @@ function spawnNightItems(){
 /* ---------- 一天 ---------- */
 const DAY={n:1,total:8,spawned:0,done:0,earned:0,liked:0,items:0,pages:0,drank:0,over:false,overT:0,closed:false,bonus:0};
 let dayLight=0;
-function save(){if(!saveReady)return;try{localStorage.setItem('dl-save',JSON.stringify({v:5,nt:NIGHT.taught,tot:STATS.total,hearts,UP,INV,day:DAY.n,
+function save(){if(!saveReady)return;try{localStorage.setItem('dl-save',JSON.stringify({v:5,nt:NIGHT.taught,tot:STATS.total,hearts,UP,INV,news:NEWS,day:DAY.n,
   npc:Object.fromEntries(NPCS.map(n=>[n.id,{s:n.served,k:n.likeKnown,h:n.hintHeard,st:n.state,r:n.reqN}])),cur:snapDay()}));}catch(e){}}
 let saveReady=false;   // 讀檔完成前不存，免得把舊存檔蓋掉
 // 今天進行到一半的狀態：訂單、托盤、委託進度、地上的東西、夜間營業、打烊小結
@@ -1819,7 +1823,7 @@ function togglePhase(){phaseHold=!phaseHold;if(phaseHold&&exhausted){phaseHold=f
 document.addEventListener('contextmenu',e=>{if(e.target.closest('button,.hud,#stage,#joy'))e.preventDefault();});
 // 讀取存檔
 try{const sv=JSON.parse(localStorage.getItem('dl-save')||'null');if(sv){hearts=sv.hearts|0;Object.keys(UP).forEach(k=>{UP[k]=Math.min(sv.UP?.[k]|0,SHOP.find(x=>x.id===k).costs.length);});
-  if(sv.INV)Object.keys(INV).forEach(k=>INV[k]=sv.INV[k]|0);if(sv.day)DAY.n=sv.day|0||1;NIGHT.taught=!!sv.nt;STATS.total=sv.tot??hearts;
+  if(sv.INV)Object.keys(INV).forEach(k=>INV[k]=sv.INV[k]|0);if(sv.day)DAY.n=sv.day|0||1;NIGHT.taught=!!sv.nt;if(Array.isArray(sv.news))NEWS=sv.news.filter(e=>e&&DECO_TALK[e.id]&&Array.isArray(e.told));STATS.total=sv.tot??hearts;
   NPCS.forEach(n=>{const o=sv.npc?.[n.id]||(n.id==='vega'?sv.npc?.null:null);if(o){n.served=o.s|0;n.reqN=o.r|0;n.likeKnown=!!o.k;n.hintHeard=!!o.h;if(o.st)n.state=o.st;}else n.served=sv.served?.[n.id]|0;});}}catch(e){}
 SHOP.forEach(it=>it.apply(UP[it.id]));$('hearts').textContent=hearts;renderTray();renderBook();
 {let ok=false;try{ok=restoreDay(JSON.parse(localStorage.getItem('dl-save')||'null')?.cur);}catch(e){console.warn('接續進度失敗',e);}
@@ -2235,12 +2239,20 @@ function npcSync(n){n.g.position.set(n.pos[0],n.pos[1],n.pos[2]);if(n.sh)n.sh.po
   const px=pos.x-n.pos[0],pz=pos.z-n.pos[2],pd=Math.hypot(px,pz)||1,k=Math.min(1.3,pd);n.ip.set(n.pos[0]+px/pd*k,n.pos[1],n.pos[2]+pz/pd*k);}
 // 客人在路上遇到時停下來聊兩句（台詞在 data.js 的 PAIR_TALK）。玩家在旁邊時不聊，客人會先跟玩家打招呼
 const PAIR_CD={};let chatCD=8;
+// 居民聊小鎮裝飾（台詞在 data.js 的 DECO_TALK／DECO_PAIR，買了才說）
+function decoNews(n){if(NIGHT.on&&n.id==='mori')return '';   // Mori 晚上在睡覺
+  const e=NEWS.find(e=>DAY.n-e.day<2&&UP[e.id]&&!e.told.includes(n.id)&&DECO_TALK[e.id]?.[n.id]?.new);if(!e)return '';
+  e.told.push(n.id);return DECO_TALK[e.id][n.id].new;}
+function decoLine(n){const k=NIGHT.on?['night']:DAY.over||envT>0.8?['dusk','say']:['say'];
+  const L=Object.keys(DECO_TALK).filter(id=>UP[id]).flatMap(id=>k.flatMap(k=>DECO_TALK[id][n.id]?.[k]||[])).filter(t=>t!==n.lastDeco);
+  return L.length?n.lastDeco=pick(L):'';}
 function npcChat(dt){chatCD-=dt;if(chatCD>0)return;
   const out=NPCS.filter(n=>n.state==='resident'&&npcOut(n)&&!n.order&&!n.say&&Math.hypot(pos.x-n.pos[0],pos.z-n.pos[2])>3);
   for(let i=0;i<out.length;i++)for(let j=i+1;j<out.length;j++){
     const a0=out[i],b0=out[j];if(Math.abs(a0.pos[1]-b0.pos[1])>0.5||Math.hypot(a0.pos[0]-b0.pos[0],a0.pos[2]-b0.pos[2])>2.6)continue;
     const [a,b]=a0.id<b0.id?[a0,b0]:[b0,a0],key=a.id+'+'+b.id,T=PAIR_TALK[key];if(!T||(PAIR_CD[key]||0)>time)continue;
-    const [la,lb]=pick(T);PAIR_CD[key]=time+90;chatCD=20;
+    const DT=(DECO_PAIR[key]||[]).filter(t=>UP[t[0]]).map(t=>t.slice(1));   // 有買的裝飾才聊，大約一半的機會
+    const [la,lb]=pick(DT.length&&Math.random()<0.5?DT:T);PAIR_CD[key]=time+90;chatCD=20;
     for(const [n,o] of [[a,b],[b,a]]){n.wait=Math.max(n.wait||0,6);n.faceTo=[o.pos[0],o.pos[2]];n.faceT=6;}
     say(a,la,4.4);setTimeout(()=>say(b,lb,3.8),1700);return;}}
 /* 避讓：客人之間、客人和主角之間不重疊 */
@@ -2364,9 +2376,9 @@ function step(){
     if(n.sayT>0){n.sayT-=dt;if(n.sayT<=0){n.say='';n.keep=false;const q=n.sayQ.shift();if(q)sayKeep(n,...q);}}
     {const dN=Math.hypot(pos.x-n.pos[0],pos.z-n.pos[2]);n.chatT-=dt;
      if(dN<5&&!n.say&&n.chatT<=0&&Math.abs(pos.y-n.pos[1])<1.6){const L=LINES[n.id];let t='';
-       if(!n.greeted){n.greeted=true;t=(!NIGHT.on&&CLOCK.doy===BIRTH[n.id])?L.birthday:pick(NIGHT.on?L.nightNear:L.greet);}
-       else if(!n.order)t=pick(NIGHT.on?L.nightNear:((DAY.over||envT>0.8)&&L.dusk?L.dusk:L.idle));
-       if(t){say(n,t);n.chatT=9+Math.random()*6;}}}
+       if(!n.greeted){n.greeted=true;t=(!NIGHT.on&&CLOCK.doy===BIRTH[n.id])?L.birthday:decoNews(n)||pick(NIGHT.on?L.nightNear:L.greet);}
+       else if(!n.order)t=decoNews(n)||(Math.random()<0.35&&decoLine(n))||pick(NIGHT.on?L.nightNear:((DAY.over||envT>0.8)&&L.dusk?L.dusk:L.idle));
+       if(t){say(n,t,t.length>14?4.4:3.2);n.chatT=9+Math.random()*6;}}}
     if(n.face)drawFace(n.face,n.joy>0?'love':'happy',(NIGHT.on&&n.id==='mori')||n.blinkT<0);
     if(n.glb){
       const near=Math.hypot(pos.x-n.pos[0],pos.z-n.pos[2]);
@@ -2480,7 +2492,7 @@ function step(){
   renderer.autoClear=false;renderer.clearDepth();renderer.render(overlay,camera);renderer.autoClear=true;
   requestAnimationFrame(step);}
 document.fonts?.ready.then(()=>{NPCS.forEach(n=>n.bkey='redraw');labelTxt='';signs.forEach(s=>{s.m.material.map=textTex(...s.args);s.m.material.needsUpdate=true;});});
-window.__game={PLAN,openPlan,planState,handleSpecial,onSpecial,reqCredit,renderBook,PAIR_CD,openShop,OPEN_SIGN,REQS,EVENT,STATS,genReqs,triggerEvent,checkArrivals,residents,COL,ROUTES,NEWPATHS,TREES,DECK,pos,NPCS,tray,MACH,objective,UP,DAY,INV,ITEMS,CLOCK,NIGHT,startNight,newDay,setClock,applySeason,deliver,brew,TOPS};
+window.__game={get NEWS(){return NEWS;},buy,decoNews,decoLine,wrapText,npcChat,npcOut,PLAN,openPlan,planState,handleSpecial,onSpecial,reqCredit,renderBook,PAIR_CD,openShop,OPEN_SIGN,REQS,EVENT,STATS,genReqs,triggerEvent,checkArrivals,residents,COL,ROUTES,NEWPATHS,TREES,DECK,pos,NPCS,tray,MACH,objective,UP,DAY,INV,ITEMS,CLOCK,NIGHT,startNight,newDay,setClock,applySeason,deliver,brew,TOPS};
 $('load').remove();
 requestAnimationFrame(step);
 }
