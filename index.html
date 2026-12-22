@@ -146,7 +146,10 @@ try{
 const $=id=>document.getElementById(id);
 const C={grass:0xa7c39a,grassD:0x8fb083,path:0xeadcc0,cream:0xf4ecdc,brick:0xc97b63,wood:0xbf9165,woodD:0x8a6242,sage:0x8fae92,sageD:0x5f8466,green:0x7fa58a,blue:0x7c9ee6,stone:0xe2d6bd,stoneD:0xc9bca2,dark:0x2b2c31,chrome:0xc8cfcc};
 const mobile=Math.min(innerWidth,innerHeight)<600;
-let hq=!mobile&&!!PP;
+// 玩家自己選過的設定（音效、畫質）記在瀏覽器裡，下次打開照舊；沒選過的用預設值
+let SET={};try{SET=JSON.parse(localStorage.getItem('dl-set')||'{}')||{};}catch(e){}
+function saveSet(k,v){SET[k]=v;try{localStorage.setItem('dl-set',JSON.stringify(SET));}catch(e){}}
+let hq=(SET.hq??!mobile)&&!!PP;
 
 /* ---------- 渲染器 ---------- */
 const stage=$('stage');
@@ -171,7 +174,7 @@ function buildComposer(){
   if(gtao.overrideVisibility){const ov=gtao.overrideVisibility.bind(gtao);gtao.overrideVisibility=function(){ov();this.scene.traverse(o=>{if(o.isSprite)o.visible=false;});};}
   composer.addPass(gtao);composer.addPass(new PP.OutputPass());}
 function resize(){const w=stage.clientWidth,h=stage.clientHeight;
-  renderer.setPixelRatio(Math.min(devicePixelRatio,hq?1.5:2));renderer.setSize(w,h);
+  renderer.setPixelRatio(Math.min(devicePixelRatio,hq?1.5:1.25));renderer.setSize(w,h);
   if(composer){composer.setPixelRatio(renderer.getPixelRatio());composer.setSize(w,h);}
   camera.aspect=w/h;camera.updateProjectionMatrix();}
 if(PP)buildComposer();
@@ -187,9 +190,13 @@ const DUSK={sun:new THREE.Color(0xffb98f),top:new THREE.Color(0xd9b3b8),bot:new 
 
 const hemi=new THREE.HemisphereLight(0xfff6ea,0x8a9a84,1.35);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xfff0d6,2.6);
-sun.position.set(16,30,14);sun.castShadow=true;sun.shadow.mapSize.set(mobile?2048:4096,mobile?2048:4096);
+sun.position.set(16,30,14);sun.castShadow=true;
 Object.assign(sun.shadow.camera,{left:-25,right:25,top:25,bottom:-25,near:1,far:90});
 scene.add(sun.target);sun.shadow.bias=-0.0003;sun.shadow.normalBias=0.035;sun.shadow.radius=3;scene.add(sun);
+// 陰影跟著畫質走：低畫質用小張的陰影圖，而且每兩格畫面才重畫一次（主迴圈處理）
+function shadowQuality(){const s=hq?(mobile?2048:4096):1024;renderer.shadowMap.autoUpdate=hq;renderer.shadowMap.needsUpdate=true;
+  if(sun.shadow.mapSize.x===s)return;sun.shadow.mapSize.set(s,s);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}}
+shadowQuality();
 const fill=new THREE.DirectionalLight(0xdde8ff,0.5);fill.position.set(-14,10,-10);scene.add(fill);
 
 /* ---------- 工具 ---------- */
@@ -899,7 +906,7 @@ applyStyle(false);
 const pos=new THREE.Vector3(0,0,-0.5);let vy=0,onGround=true,facing=Math.PI,squash=0;
 
 /* 配料與喜好 */
-NPCS.forEach(n=>{n.reqN=0;n.state=['mori','pip','vega'].includes(n.id)?'resident':'hidden';n.like=LIKES[n.id][0];n.hintTxt=LIKES[n.id][1];n.likeDrink=LIKES[n.id][2]||null;n.likeKnown=false;n.hintHeard=false;n.say='';n.sayT=0;n.chatT=0;n.greeted=false;});
+NPCS.forEach(n=>{n.reqN=0;n.state=['mori','pip','vega'].includes(n.id)?'resident':'hidden';n.like=LIKES[n.id][0];n.hintTxt=LIKES[n.id][1];n.likeDrink=LIKES[n.id][2]||null;n.likeKnown=false;n.hintHeard=false;n.say='';n.sayT=0;n.keep=false;n.sayQ=[];n.chatT=0;n.greeted=false;});
 /* ---------- 雲泊鎮：台詞、季節、天氣、時鐘（內容來自世界觀文件） ---------- */
 const CLOCK={season:0,dayIn:1,doy:1,weather:'sun'};
 const NIGHT={on:false,taught:false};
@@ -917,7 +924,10 @@ function likeName(n){const t=TOPS[n.like]?TOPS[n.like].name:'當季配料';retur
 // 這杯是不是客人的最愛
 function isLiked(n,cup){return cup.top===n.like&&(!n.likeDrink||cup.d===n.likeDrink);}
 function pick(a){return Array.isArray(a)?a[Math.floor(Math.random()*a.length)]:a;}
-function say(n,t,d=3.2){if(!t)return;n.say=t;n.sayT=d;n.bkey='';}
+function say(n,t,d=3.2){if(!t||n.keep)return;n.say=t;n.sayT=d;n.bkey='';}   // 平常的招呼、閒聊：正在說重要的話時不打斷
+// 重要的話（委託謝詞、收到飲料、喜好線索）：一句說完才說下一句，不會互相蓋掉
+function sayKeep(n,t,d=3.2){if(!t)return;if(n.keep){n.sayQ.push([t,d]);return;}say(n,t,d);n.keep=true;}
+function hush(n){n.say='';n.sayT=0;n.keep=false;n.sayQ=[];}
 function orderFor(n){
   if(n.reqC&&!n.reqC.done&&!NIGHT.on)return n.reqC.d;
   if(NIGHT.on)return n.id==='vega'?'moon':(Math.random()<0.6?'cocoa':'moon');
@@ -1182,8 +1192,8 @@ function save(){if(!saveReady)return;try{localStorage.setItem('dl-save',JSON.str
   npc:Object.fromEntries(NPCS.map(n=>[n.id,{s:n.served,k:n.likeKnown,h:n.hintHeard,st:n.state,r:n.reqN}])),cur:snapDay()}));}catch(e){}}
 let saveReady=false;   // 讀檔完成前不存，免得把舊存檔蓋掉
 // 今天進行到一半的狀態：訂單、托盤、委託進度、地上的東西、夜間營業、打烊小結
-function snapDay(){const D={};['total','spawned','done','earned','liked','items','pages','over','open','closed','bonus'].forEach(k=>D[k]=DAY[k]);
-  return {day:DAY.n,night:NIGHT.on,D,snacks,ev:EVENT.armed,stats:{...STATS},
+function snapDay(){const D={};['total','spawned','done','earned','liked','items','pages','drank','over','open','closed','bonus'].forEach(k=>D[k]=DAY[k]);
+  return {day:DAY.n,night:NIGHT.on,D,snacks,ev:EVENT.armed,evt:snapEvent(),stats:{...STATS},
     tray:tray.map(c=>[c.d,c.top||'']),orders:Object.fromEntries(NPCS.filter(n=>n.order).map(n=>[n.id,n.order])),
     reqs:REQS.map(r=>({k:r.type+'/'+r.who,done:r.done?1:0,got:r.got|0,stage:r.stage|0,seen:r.seen?1:0,parts:r.parts?r.parts.map(q=>q.got):null})),
     items:ITEMS.filter(it=>!it.ev).map(it=>[it.type,it.kind||'',+it.x.toFixed(2),+it.z.toFixed(2),+(it.y||0).toFixed(2),it.req?REQS.indexOf(it.req):-1,it.star?1:0,it.dew?1:0])};}
@@ -1199,7 +1209,7 @@ function restoreDay(c){if(!c||c.day!==DAY.n||!c.D)return false;
     if(type==='special'){const req=REQS[ri];if(ri>=0&&(!req||req.done))continue;specialItem(kind,x,z,y,dew?{dew:true}:ri>=0?{req}:{},!!star);}
     else if(INV[type]!==undefined)collectItem(type,x,z,y);}
   tray.length=0;(c.tray||[]).forEach(([d,top])=>{if(DRINKS[d]&&tray.length<cap)tray.push({d,top:top||null});});
-  snacks=Math.min(c.snacks|0,snackMax);Object.assign(STATS,c.stats||{});EVENT.armed=!!c.ev;
+  snacks=Math.min(c.snacks|0,snackMax);Object.assign(STATS,c.stats||{});EVENT.armed=!!c.ev;restoreEvent(c.evt);
   NPCS.forEach(n=>{const o=c.orders?.[n.id];if(o&&DRINKS[o])n.order=o;});
   envT=NIGHT.on?2:DAY.done/DAY.total;if(DAY.open&&!NIGHT.on&&OPEN_SIGN.board)OPEN_SIGN.board.rotation.y=Math.PI;
   renderTray();renderReqs();
@@ -1235,7 +1245,7 @@ function openShop(){
 const DEW_SPOTS=MP([[-14.5,21.5],[-2.8,-21.8],[-24.5,9.2],[26,8.5],[8.6,23],[-20,-14],[18,-18],[6.5,-24],[-27,-5],[22.5,14]]);
 function spawnDew(){[...DEW_SPOTS].sort(()=>Math.random()-0.5).slice(0,4).forEach(([x,z])=>specialItem('dew',x,z,0,{dew:true}));}
 const INTER=[MACH,TOPST,SNACK,OPEN_SIGN,...NPCS];
-let hearts=0,muted=false,ac=null;
+let hearts=0,muted=!!SET.muted,ac=null;
 function unlockAudio(){try{ac=ac||new AudioContext();if(ac.state==='suspended')ac.resume();}catch(e){}}
 function chime(notes){if(muted||!ac)return;try{notes.forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain();o.type='sine';o.frequency.value=f;const t=ac.currentTime+i*0.09;
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(0.1,t+0.02);g.gain.exponentialRampToValueAtTime(0.001,t+0.5);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+0.55);});}catch(e){}}
@@ -1292,10 +1302,10 @@ function deliver(n){
   let line=liked?pick(L.liked):seasonal&&SEASONS[CLOCK.season].fav[n.id]?SEASONS[CLOCK.season].fav[n.id]:liked?pick(L.liked):ate?pick(L.snack):pick(NIGHT.on&&L.nightDeliver?L.nightDeliver:L.deliver);
   if(!line)line=pick(L.deliver);
   if(!liked&&cup.top&&!seasonal)line=`${TOPS[cup.top].name}也不錯。`;
-  say(n,line,3.4);
+  sayKeep(n,line,3.4);
   toast(`${n.name} 收到了！ +${h} ♥`+(parts.length?'（'+parts.join('、')+'）':''));
   if(liked&&!n.likeKnown){n.likeKnown=true;toast(`${n.name} 眼睛發亮了！原來最愛${likeName(n)}`);renderBook();}
-  else if(!liked&&!cup.top&&!n.likeKnown&&(!n.hintHeard||Math.random()<0.4)){n.hintHeard=true;n.sayNext=n.hintTxt.replace(/[「」]/g,'');toast(`${n.name} 好像喜歡什麼配料……記在咖啡簿裡了`);}
+  else if(!liked&&!cup.top&&!n.likeKnown&&(!n.hintHeard||Math.random()<0.4)){n.hintHeard=true;sayKeep(n,n.hintTxt.replace(/[「」]/g,''),4);toast(`${n.name} 好像喜歡什麼配料……記在咖啡簿裡了`);}
   const k=STORY_AT.indexOf(n.served);
   if(k>=0){DAY.pages++;toast(`咖啡簿新增一頁：${n.name}`);renderBook();}
   if(DAY.done>=DAY.total){DAY.over=true;DAY.overT=2.2;setTimeout(drinkLeftovers,1300);}   // 送完最後一杯，稍等一下把多的喝掉
@@ -1387,7 +1397,7 @@ function checkArrivals(when){
     if(STATS.total>=a.need&&a.when===when&&(a.id!=='lulu'||NIGHT.taught)){n.state='arriving';placeArriving(n);
       toast(a.id==='lulu'?'噴泉後面好像躲著什麼……':'噴泉邊的水霧裡，好像有新的動靜……',4);save();}
     break;}}
-function welcome(n){n.state='resident';n.say='';n.sayT=0;say(n,LINES[n.id].welcome,4.5);n.ri=0;n.wait=1.2;n.served=0;
+function welcome(n){n.state='resident';hush(n);say(n,LINES[n.id].welcome,4.5);n.ri=0;n.wait=1.2;n.served=0;
   toast(`${n.name} 搬進了${HOME_NAME[n.id]}！以後也是咖啡店的客人了`,4.2);rewardHearts(3);
   renderBook();poof(n.g.position);chime([523,659,784,1047]);save();}
 
@@ -1419,7 +1429,7 @@ function onSpecial(it){chime([988,1319]);poof(it.g.position);
     else if(r.type==='visit'){r.seen=true;toast(r.seenMsg,3.4);}
     renderReqs();return;}
   if(it.ev){const e=it.ev;if(e.kind==='bird'){INV.feather+=2;EVENT.done=true;toast('雲鳥蹭了蹭你，留下兩根羽毛飛走了（羽毛 +2）',3.6);save();return;}
-    CARRY=e;toast(`撿起了${e.label}，拿去還給 ${nameOf(e.target)}`,3.4);}}
+    CARRY=e;toast(`撿起了${e.label}，拿去還給 ${nameOf(e.target)}`,3.4);save();}}
 
 // ---- 每日委託 ----
 const REQS=[];
@@ -1497,7 +1507,7 @@ function reqCredit(id){const n=NPCS.find(x=>x.id===id);if(!n)return;n.reqN=(n.re
   if(REQ_STORIES[id]&&REQ_STORY_AT.includes(n.reqN))setTimeout(()=>{toast(`咖啡簿多了一頁：${n.name} 的委託小故事`,3.6);chime([784,988,1175,1568]);},1600);
   renderBook();}
 function npcThanks(n){if(n.glb)oneShot(n,n.glb.acts.thanks?'thanks':'happy');}   // 道謝：有點頭動作（Mori_Nod）就點頭，沒有就開心
-function completeReq(r,n,line){r.done=true;npcThanks(n);rewardHearts(r.reward);reqCredit(r.who);say(n,line,3.8);toast(`委託完成：${r.text}　+${r.reward} ♥`,3.4);chime([659,784,988,1319]);
+function completeReq(r,n,line){r.done=true;npcThanks(n);rewardHearts(r.reward);reqCredit(r.who);sayKeep(n,line,3.8);toast(`委託完成：${r.text}　+${r.reward} ♥`,3.4);chime([659,784,988,1319]);
   if(REQS.every(x=>x.done))toast('今天的委託都完成了！',3);renderReqs();save();}
 function reqStatus(r){if(r.done)return '完成';
   if(r.type==='combo')return `沖好送去（${DRINKS[r.d].name}＋${TOPS[r.top].name}）`;
@@ -1527,23 +1537,31 @@ const EVENTS=[
 EVENTS.forEach(e=>{if(e.spots)e.spots=MP(e.spots);});   // 放大前的座標換算
 function smokeDark(on){SMOKE.forEach(s=>s.sp.material.color.setHex(on?0x4a4a4a:0xffffff));}
 function armEvent(){EVENT.kind=null;EVENT.done=true;EVENT.armed=rand01(DAY.n*57+1)<0.65;CARRY=null;smokeDark(false);}
+function hatThanks(e){if(e.kind==='hat')e.thanks=e.target==='juno'?'我的貝雷帽！謝謝你～沾到顏料也沒關係。':'我的備用帽子……不急、不急，謝謝你。';}
+// 進行中的事件存進存檔：哪一種、要還給誰、已經撿起來了還是還在地上（at＝位置）
+function snapEvent(){if(EVENT.done)return null;const it=ITEMS.find(i=>i.ev);
+  return {kind:EVENT.kind,target:(CARRY||it?.ev)?.target||'',carry:CARRY?1:0,at:it?[+it.x.toFixed(2),+it.z.toFixed(2),it.y||0]:null};}
+function restoreEvent(o){const base=o&&EVENTS.find(e=>e.kind===o.kind);if(!base)return;
+  const e={...base};if(o.target)e.target=o.target;hatThanks(e);
+  if(e.kind==='smoke')smokeDark(true);else if(o.carry)CARRY=e;else if(o.at)specialItem(e.kind,o.at[0],o.at[1],o.at[2],{ev:e},true);else return;
+  EVENT.kind=e.kind;EVENT.done=false;}
 function triggerEvent(){EVENT.armed=false;
   const list=EVENTS.filter(e=>!e.target||has(e.target)||(e.alt&&has(e.alt)));const e={...list[Math.floor(Math.random()*list.length)]};
   if(e.target&&!has(e.target))e.target=e.alt;
-  if(e.kind==='hat')e.thanks=e.target==='juno'?'我的貝雷帽！謝謝你～沾到顏料也沒關係。':'我的備用帽子……不急、不急，謝謝你。';
+  hatThanks(e);
   EVENT.kind=e.kind;EVENT.done=false;toast(e.news,4);
-  if(e.kind==='smoke'){smokeDark(true);const p=NPCS.find(n=>n.id==='pip');if(p)say(p,'救命！烤箱冒煙了！',4);return;}
+  if(e.kind==='smoke'){smokeDark(true);const p=NPCS.find(n=>n.id==='pip');if(p)sayKeep(p,'救命！烤箱冒煙了！',4);return;}
   const [x,z]=e.spots[Math.floor(Math.random()*e.spots.length)];specialItem(e.kind,x,z,0,{ev:e},true);}
 // 跟角色互動時，先處理委託與事件的交件。回傳 true 表示這次互動已經用掉了
 function handleSpecial(n){let done=false;
-  if(CARRY&&CARRY.target===n.id){const e=CARRY;CARRY=null;EVENT.done=true;npcThanks(n);rewardHearts(3);say(n,e.thanks,3.8);toast(`${e.label}還給 ${n.name} 了！ +3 ♥`);chime([659,784,988]);done=true;}
-  if(EVENT.kind==='smoke'&&!EVENT.done&&n.id==='pip'){EVENT.done=true;smokeDark(false);rewardHearts(3);say(n,'謝謝你……我差點把烤箱燒掉了！',3.8);toast('麵包店的煙散了 +3 ♥');done=true;}
+  if(CARRY&&CARRY.target===n.id){const e=CARRY;CARRY=null;EVENT.done=true;npcThanks(n);rewardHearts(3);sayKeep(n,e.thanks,3.8);toast(`${e.label}還給 ${n.name} 了！ +3 ♥`);chime([659,784,988]);done=true;}
+  if(EVENT.kind==='smoke'&&!EVENT.done&&n.id==='pip'){EVENT.done=true;smokeDark(false);rewardHearts(3);sayKeep(n,'謝謝你……我差點把烤箱燒掉了！',3.8);toast('麵包店的煙散了 +3 ♥');done=true;}
   for(const r of REQS){if(r.done)continue;
     if(r.type==='fetch'&&r.who===n.id&&r.got>=r.need){completeReq(r,n,r.thanks);done=true;}
     else if(r.type==='visit'&&r.who===n.id&&r.seen){completeReq(r,n,r.thanks);done=true;}
     else if(r.type==='multi'&&r.who===n.id&&r.parts.every(q=>q.got>=q.need)){completeReq(r,n,r.thanks);done=true;}
     else if(r.type==='letter'){
-      if(r.stage===0&&n.id==='pom'){r.stage=1;say(n,'這封信拜託你了！快遞！呃，是平信！',3.6);toast(`收到一封要給 ${nameOf(r.to)} 的信`);renderReqs();done=true;}
+      if(r.stage===0&&n.id==='pom'){r.stage=1;sayKeep(n,'這封信拜託你了！快遞！呃，是平信！',3.6);toast(`收到一封要給 ${nameOf(r.to)} 的信`);renderReqs();done=true;}
       else if(r.stage===1&&n.id===r.to){completeReq(r,n,pick(SECRETS[n.id]||['謝謝你送信來！']));done=true;}}}
   if(done){if(n.order&&tray.some(c=>c.d===n.order))return false;save();return true;}
   return false;}
@@ -1568,7 +1586,7 @@ function showDaySummary(){const first=!DAY.closed;
   $('nightBtn').textContent=(CLOCK.dayIn===7&&(CLOCK.season===1||CLOCK.season===3))?`夜間營業（今晚是${s.fest}）`:'夜間營業（4 杯）';
   $('dayNext').textContent=`${NIGHT.on?'睡覺':'直接睡覺'}，開始第 ${DAY.n+1} 天`;
   toggle('day',true);if(first)chime([523,659,784,1047,1319]);}
-function resetNPCs(night){NPCS.forEach((n,i)=>{n.pos[0]=n.home[0];n.pos[1]=n.home[1];n.pos[2]=n.home[2];n.ri=1;n.wait=0.5+i;npcSync(n);n.order=null;n.bkey='x';n.cool=night?2+i*3:2+i*4;n.greeted=false;n.metToday=false;n.say='';n.sayT=0;n.chatT=0;});NPCS.forEach(n=>{if(n.state==='arriving')placeArriving(n);});trip=0;}
+function resetNPCs(night){NPCS.forEach((n,i)=>{n.pos[0]=n.home[0];n.pos[1]=n.home[1];n.pos[2]=n.home[2];n.ri=1;n.wait=0.5+i;npcSync(n);n.order=null;n.bkey='x';n.cool=night?2+i*3:2+i*4;n.greeted=false;n.metToday=false;hush(n);n.chatT=0;});NPCS.forEach(n=>{if(n.state==='arriving')placeArriving(n);});trip=0;}
 function newDay(first){
   if(!first){STATS.lastServed=STATS.dayServed;STATS.stoneYesterday=STATS.stoneToday;DAY.n++;}
   STATS.dayServed=0;STATS.stoneToday=false;NIGHT.on=false;
@@ -1641,13 +1659,14 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyE')interact(nearest);
   if(e.code==='KeyJ')toggle('book');
   if(e.code==='KeyB')toggle('shop');
-  if(e.code==='Escape')['help','book','shop','tops'].forEach(id=>$(id).classList.add('hidden'));});
+  if(e.code==='Escape')PANELS.filter(id=>id!=='day').forEach(id=>$(id).classList.add('hidden'));});
 addEventListener('keyup',e=>keys.delete(e.code));
 addEventListener('blur',()=>keys.clear());
 const cv=renderer.domElement;let down=null;const pointers=new Map();let pinch=0;
 // 手機虛擬搖桿：螢幕左半邊按下就出現，拖曳方向＝移動方向
 const joyEl=$('joy'),joyKnob=joyEl.querySelector('i');const JOY={id:null,x0:0,y0:0,x:0,y:0,R:56};
 const isTouch=matchMedia('(pointer:coarse)').matches||'ontouchstart' in window;
+const PRESS=isTouch?'點<b>綠色按鈕</b>':'按 <b>E</b> ';   // 提示文字：手機沒有鍵盤，改說點按鈕
 function joyIdle(){if(!isTouch)return;joyEl.style.display='block';joyEl.classList.add('idle');joyEl.style.left='96px';joyEl.style.top=(innerHeight-190)+'px';joyKnob.style.transform='';}
 if(isTouch){document.body.classList.add('touch');if(mobile)dist=12.5;joyIdle();setTimeout(()=>toast('按住左下角拖曳移動，右邊拖曳轉視角',4.5),1200);addEventListener('resize',()=>{if(JOY.id===null)joyIdle();});}
 function joyStart(e){JOY.id=e.pointerId;JOY.x0=e.clientX;JOY.y0=e.clientY;JOY.x=JOY.y=0;target=null;targetIt=null;
@@ -1714,9 +1733,10 @@ SHOP.forEach(it=>it.apply(UP[it.id]));$('hearts').textContent=hearts;renderTray(
 {let ok=false;try{ok=restoreDay(JSON.parse(localStorage.getItem('dl-save')||'null')?.cur);}catch(e){console.warn('接續進度失敗',e);}
  saveReady=true;if(!ok)newDay(true);else save();}
 addEventListener('pagehide',save);document.addEventListener('visibilitychange',()=>{if(document.hidden)save();});
-$('soundBtn').addEventListener('click',()=>{muted=!muted;$('soundBtn').textContent=muted?'音效 關':'音效 開';unlockAudio();});
+$('soundBtn').textContent=muted?'音效 關':'音效 開';
+$('soundBtn').addEventListener('click',()=>{muted=!muted;saveSet('muted',muted);$('soundBtn').textContent=muted?'音效 關':'音效 開';unlockAudio();});
 const qBtn=$('qBtn');qBtn.textContent=hq?'畫質 高':'畫質 低';if(!PP)qBtn.classList.add('hidden');
-qBtn.addEventListener('click',()=>{hq=!hq;qBtn.textContent=hq?'畫質 高':'畫質 低';resize();});
+qBtn.addEventListener('click',()=>{hq=!hq;saveSet('hq',hq);qBtn.textContent=hq?'畫質 高':'畫質 低';resize();shadowQuality();});
 $('act').addEventListener('click',()=>{unlockAudio();interact(nearest);});
 
 /* ---------- 小地圖 ---------- */
@@ -2248,7 +2268,7 @@ function step(){
     npcMove(n,dt);
     if(!n.order&&!DAY.over&&DAY.spawned<DAY.total&&canOrder(n)&&(DAY.open||NIGHT.on)){n.cool-=dt;if(n.cool<=0){n.order=orderFor(n);DAY.spawned++;chime([880,1175]);const L=LINES[n.id];say(n,pick(NIGHT.on&&L.nightOrder?L.nightOrder:L.order),2.4);}}
     n.joy=Math.max(0,n.joy-dt);n.blinkT-=dt;if(n.blinkT<-0.12)n.blinkT=2+Math.random()*3;
-    if(n.sayT>0){n.sayT-=dt;if(n.sayT<=0){n.say='';if(n.sayNext){say(n,n.sayNext,4);n.sayNext='';}}}
+    if(n.sayT>0){n.sayT-=dt;if(n.sayT<=0){n.say='';n.keep=false;const q=n.sayQ.shift();if(q)sayKeep(n,...q);}}
     {const dN=Math.hypot(pos.x-n.pos[0],pos.z-n.pos[2]);n.chatT-=dt;
      if(dN<5&&!n.say&&n.chatT<=0&&Math.abs(pos.y-n.pos[1])<1.6){const L=LINES[n.id];let t='';
        if(!n.greeted){n.greeted=true;t=(!NIGHT.on&&CLOCK.doy===BIRTH[n.id])?L.birthday:pick(NIGHT.on?L.nightNear:L.greet);}
@@ -2283,9 +2303,9 @@ function step(){
   const objName=obj?(obj.kind==='opensign'?'翻牌開店':obj.kind==='machine'?'咖啡機':`${obj.name}・${DRINKS[obj.order].name}`):'';
   let hint;
   if(obj&&obj.kind==='opensign')hint='';else if(DAY.over)hint=NIGHT.on?'今晚的訂單都送完了':'今天的訂單都送完了，準備打烊';else if(!obj&&reqHint())hint=reqHint();else if(!obj)hint=tray.length?'托盤上的飲料暫時沒人點，等等看':NIGHT.on?`今晚還有 ${DAY.total-DAY.spawned} 張訂單，高台上可能有流星屑`:`今天還有 ${DAY.total-DAY.spawned} 張訂單會來，四處逛逛、撿點東西吧`;
-  else if(obj.kind==='machine')hint=objDist<2.2?'按 <b>E</b> 沖煮飲料':`跟著綠色箭頭走到<b>咖啡機</b>（${Math.round(objDist)} 公尺）`;
-  else hint=objDist<2.2?`按 <b>E</b> 把飲料交給 ${obj.name}`:`把<b>${DRINKS[obj.order].name}</b>送給 ${obj.name}（${Math.round(objDist)} 公尺）`;
-  if(obj&&obj.kind==='opensign')hint=objDist<2.2?'按 <b>E</b> 翻牌開店':(reqHint()||`準備中：想逛就逛，準備好了到咖啡店門口<b>翻牌開店</b>（${Math.round(objDist)} 公尺）`);
+  else if(obj.kind==='machine')hint=objDist<2.2?PRESS+'沖煮飲料':`跟著綠色箭頭走到<b>咖啡機</b>（${Math.round(objDist)} 公尺）`;
+  else hint=objDist<2.2?`${PRESS}把飲料交給 ${obj.name}`:`把<b>${DRINKS[obj.order].name}</b>送給 ${obj.name}（${Math.round(objDist)} 公尺）`;
+  if(obj&&obj.kind==='opensign')hint=objDist<2.2?PRESS+'翻牌開店':(reqHint()||`準備中：想逛就逛，準備好了到咖啡店門口<b>翻牌開店</b>（${Math.round(objDist)} 公尺）`);
   if(hint!==lastHint){lastHint=hint;$('hint').innerHTML=hint;}
   marker.visible=label.visible=!!obj;
   if(obj){marker.position.set(obj.top.x,obj.top.y+Math.sin(time*3)*0.18,obj.top.z);marker.rotation.y=time*1.5;
@@ -2358,6 +2378,7 @@ function step(){
    for(const f of FADERS){const inside=f.box.containsPoint(_fv)||(f.zone&&f.zone(_fv));const hit=!inside&&_fray.intersectBox(f.box,_ft);const occ=inside||(hit&&camera.position.distanceTo(_ft)<dist-0.8);
      const tgt=occ?(f.min??0.22):1;if(Math.abs(f.op-tgt)<0.004)continue;f.op+=(tgt-f.op)*Math.min(1,dt*7);if(Math.abs(f.op-tgt)<0.01)f.op=tgt;f.g.visible=f.op>0.02;
      const tr=f.op<0.98;for(const m of f.mats){if(m.transparent!==tr){m.transparent=tr;m.depthWrite=!tr;m.needsUpdate=true;}m.opacity=f.op;}}}
+  if(!hq&&frame%2===0)renderer.shadowMap.needsUpdate=true;
   if(hq&&composer)composer.render(dt);else renderer.render(scene,camera);
   renderer.autoClear=false;renderer.clearDepth();renderer.render(overlay,camera);renderer.autoClear=true;
   requestAnimationFrame(step);}
