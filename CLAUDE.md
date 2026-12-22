@@ -10,9 +10,10 @@
 
 ## 檔案
 - `index.html`：遊戲的畫面結構與主程式（一個 ES module）。Three.js r170 透過 importmap 從 cdn.jsdelivr.net 載入，沒有建置步驟。
-- `data.js`：文字與設定資料（飲料、配料、客人最愛、故事 `STORIES`、生日、台詞 `LINES`、季節與節日 `SEASONS`、天氣、收集物名稱、新居民入住與信件、居民聊裝飾 `DECO_TALK`／`DECO_PAIR`）。只放純資料，不依賴程式；index.html 用 `import {…} from './data.js'` 取用。改台詞、故事優先改這裡。
+- `data.js`：文字與設定資料（飲料、配料、客人最愛、故事 `STORIES`、生日、台詞 `LINES`、季節與節日 `SEASONS`、天氣、收集物名稱、新居民入住與信件、居民聊裝飾 `DECO_TALK`／`DECO_PAIR`、去居民家作客 `VISITS`）。只放純資料，不依賴程式；index.html 用 `import {…} from './data.js'` 取用。改台詞、故事優先改這裡。
 - `decor.js`：小店買得到的小鎮裝飾（花圃、彩旗、露天座位、鞦韆、熱氣球；流星屑換的月亮燈、星星小路、螢火蟲、許願樹）的長相、位置與動態。名稱與價格在 index.html 的 `SHOP`（`deco(...)`，`sec` 決定分區標題），等級存在 `UP`。買了才蓋（`set`）；位置 `AT` 是**放大後的實際座標**，不用再套 `M`。靜態零件由 `bake` 依材質合併，會動的群組標 `userData.move`；材質名稱 `Glow_` 開頭晚上變亮、`Season_` 開頭隨季節換色。新增裝飾：`UP` 加 id、`SHOP` 加一行、`decor.js` 的 `AT`／`where`／`BUILD` 各加一項，並確認不擋客人路線與撿拾點。
 - `plan.js`：「安排這趟」分配杯子的規則，純計算（`reserved` 留給別人委託的杯子、`pickCup` 替一位客人挑杯子、`assign` 照順序分給整份名單）。
+- `rooms.js`：居民家裡的房間（打烊後作客用；目前只有 Mori 家）。每間是獨立的小場景（自己的燈光、牆、地板），第一次進門才蓋（`get(id)`）。`shell` 做空房間，`spot` 登記可以查看的東西，`dress` 在每次進門時依進度布置（窗台石頭、回信、相框、花的顏色、窗外天氣）。座標是房間自己的，和小鎮無關、不用套 `M`。
 - `model-config.js`：模型設定，純資料。角色（`CHARACTERS`：檔案順序、頭高、動作名稱、托盤掛點名稱、表情微調 `face`）、道具清單 `PROPS`、發光道具 `GLOW_PROPS`、物品對照（`TOP_MODELS`／`ITEM_MODELS`／`SPECIAL_MODELS`）、托盤與杯子（`TRAY`）、建築清單 `BUILDINGS`（`at`＝取代 `BLD` 哪一棟，或 `pos`；`smoke`＝煙囪位置）、咖啡店擺設 `CAFE_INSIDE`、裝飾 `DECO`、外圈地標 `LANDMARKS`。index.html 以 `import * as MC` 取用；角度一律寫「度」，程式乘 `DEG`。新增或換模型、微調位置先改這裡；各棟建築額外要做的事（切正面牆、招牌、拿掉舊木箱）留在 index.html 的 `BLD_HOOKS`。
 - `tools/check-models.mjs`：只讀不改的模型檢查（`node tools/check-models.mjs`，compress-models.bat 壓縮完也會自動跑）。對照 model-config.js 列出：缺檔、models/ 裡沒用到的檔（多半是新模型待接）、未壓縮、角色優先版本缺的動作／head 骨頭／主角托盤掛點、建築擺放點要的道具不在 `PROPS`、三角形最多的檔案。只讀 GLB 的 JSON 部分，不需解壓。
 - `style.css`：畫面樣式（按鈕、面板、小地圖、桌機與手機版面）。
@@ -70,6 +71,7 @@
 - 托盤滿了又沒有一杯有人要時（`trayStuck`），在咖啡機互動會先喝掉一杯（`sipOne`）再沖。
 - 沒人要的飲料（`drinkLeftovers`）：送完當天（或夜間營業）最後一杯約 1.3 秒後，托盤上剩下的飲料由小泡自己喝掉（播 Happy、冒蒸氣），杯數記在 `DAY.drank`，打烊小結多一行；讀回已送完的存檔時也會喝掉。
 - 咖啡簿（`renderBook`、`BOOK`）：翻頁式，每位居民一頁，上方名字書籤（顏色在 `BOOK_COL`）點了直接翻過去。電腦版（`bookSpread`：非觸控且寬度 ≥701）攤開兩面：左面資料＋小故事、右面委託的小故事；手機一次一面（`BOOK.half`），用「上一頁／下一頁」或左右滑動翻。樣式在 style.css 的 `.booktabs`、`.bookpages`、`.booknav`。
+- 作客（index.html「作客」區塊、`VISIT`、`V`）：送某位居民滿 `VISITS[id].need` 杯（Mori 是 5 杯）會收到邀請，打烊小結多一顆「去 Mori 家作客」（夜間營業後的小結不顯示）。按下後 `VISIT.id`＝他，他先回家（`npcOut` 回傳 false）、箭頭帶到門口（`DOORS`），互動就 `enterRoom`；`leaveRoom` 回到門口並重新跳出小結。在屋裡（`VISIT.room` 有值）時主角、主人、泡泡搬進房間的場景，`step` 只跑 `roomStep`，小鎮整個暫停不畫。聊天 `TALK`：第 1～3 次各有一段，之後隨機；一天只算一次。看小物用 `#look` 視窗，條件（`alt`／`more`）由 `lookOf` 判斷；看過的在咖啡簿「作客小記」各記一句。紀錄存在存檔欄位 `visit`（`n` 次數、`last` 上次是第幾天、`inv` 邀過沒、`seen` 看過的東西）。人在屋裡時重新整理會回到打烊小結。新增一間：`rooms.js` 的 `BUILD` 加一個函式、`data.js` 的 `VISITS` 加一項（`BLD` 要有同名的房子），其餘共用。
 - 打烊小結（`showDaySummary`）：燈串獎勵只在第一次顯示時發（`DAY.closed`、`DAY.bonus`）；在選夜間營業或下一天之前，其他面板都關掉時會自動回到畫面上。
 
 ## 已知尚未驗證
