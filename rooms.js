@@ -136,7 +136,21 @@ function drawRoute(q,w,h,s){scene2d(q,w,h,()=>{q.fillStyle='#e9dfc6';q.fillRect(
   TXT(q,'撲通×3',282,196,11,'#3f6480');
   if(s.req>=3){q.strokeStyle='#cf4a3c';q.lineWidth=4;q.lineJoin='round';q.beginPath();[[264,104],[228,98],[184,116],[168,78],[78,98],[108,164],[146,176],[178,142],[226,136],[258,108]].forEach(([x,y],i)=>i?q.lineTo(x,y):q.moveTo(x,y));q.stroke();TXT(q,'小幽靈線',126,116,14,'#cf4a3c');}
   TXT(q,'雲泊鎮送信地圖',84,24,14,'#5b4a3a');});}
-export const PICS={postcard:drawPostcard,chart:drawChart,starmap:drawStarmap,town:drawTown,portrait:drawPortrait,practice:drawPractice,route:drawRoute};
+// 燈塔寄來的舊信：信封放久了，邊邊有點捲、有點黃
+function drawLetter(q,w,h){scene2d(q,w,h,()=>{q.fillStyle='#b98a5e';q.fillRect(0,0,320,220);q.strokeStyle='rgba(90,60,38,.25)';q.lineWidth=2;for(let y=30;y<220;y+=46){q.beginPath();q.moveTo(0,y);q.lineTo(320,y+3);q.stroke();}
+  q.save();q.translate(166,104);q.rotate(0.05);q.fillStyle='rgba(70,45,30,.25)';q.fillRect(-124,-74,254,160);q.fillStyle='#fffaf0';q.fillRect(-118,-84,236,60);q.strokeStyle='rgba(120,130,150,.45)';q.lineWidth=1.4;for(let i=0;i<3;i++){q.beginPath();for(let x=-104;x<96-i*22;x+=5)q.lineTo(x,-72+i*13+Math.sin(x*0.9+i)*1.8);q.stroke();}   // 露出來的信紙
+  q.fillStyle=grad(q,-46,84,'#f3e3bf','#e6cf9f');q.beginPath();q.moveTo(-126,-42);q.lineTo(126,-46);q.lineTo(128,80);q.lineTo(118,86);q.lineTo(-124,84);q.closePath();q.fill();q.strokeStyle='rgba(150,112,66,.55)';q.lineWidth=2;q.stroke();
+  q.fillStyle='rgba(170,120,60,.16)';[[-96,66,26,14],[84,-22,30,12],[20,74,40,9]].forEach(([x,y,a,b])=>{q.beginPath();q.ellipse(x,y,a,b,0.2,0,7);q.fill();});
+  TXT(q,'Mori 收',-14,30,32,'#5b4a3a');TXT(q,'雲泊鎮　噴泉邊',-14,56,14,'#7d6a55');TXT(q,'雲海燈塔　寄',-112,-20,12,'#7d6a55','left');
+  q.fillStyle='#fffdf4';q.fillRect(76,-36,40,48);q.fillStyle='#9cc0cf';q.fillRect(80,-32,32,40);q.fillStyle='#fbf4e6';q.beginPath();q.moveTo(90,6);q.lineTo(93,-18);q.lineTo(100,-18);q.lineTo(103,6);q.fill();q.fillStyle='#c97b63';q.fillRect(91.5,-8,10,4);q.fillStyle='#ffd98a';q.fillRect(93,-24,7,6);   // 燈塔郵票
+  q.strokeStyle='rgba(80,100,130,.6)';q.lineWidth=2;q.beginPath();q.arc(66,-10,18,0,7);q.stroke();q.beginPath();q.arc(66,-10,13,0,7);q.stroke();for(let i=0;i<3;i++){q.beginPath();for(let x=84;x<120;x+=4)q.lineTo(x,-16+i*7+Math.sin(x*0.5)*2);q.stroke();}   // 郵戳
+  q.restore();});}
+// Juno 的新畫布：畫像送出去以後，上面只有兩個淡淡的鉛筆輪廓
+function drawCanvas(q,w,h){scene2d(q,w,h,()=>{q.fillStyle='#fbf6ea';q.fillRect(0,0,320,220);q.strokeStyle='rgba(190,175,150,.18)';q.lineWidth=1;for(let i=0;i<40;i++){q.beginPath();q.moveTo(i*8+2,0);q.lineTo(i*8,220);q.stroke();}
+  const P=()=>{q.strokeStyle='rgba(112,102,96,.62)';q.lineWidth=2;q.lineCap='round';};[[118,184],[206,186]].forEach(([x,y],i)=>{ghost2d(q,x,y,2.9,'',true);P();[-14,14].forEach(a=>{q.beginPath();q.arc(x+a,y-64,3,0,7);q.stroke();});q.beginPath();q.arc(x,y-58,7,0.5,2.6);q.stroke();
+    if(!i){q.beginPath();q.ellipse(x-3,y-108,37,13,-0.08,0,7);q.stroke();q.beginPath();q.arc(x+4,y-124,4,0,7);q.stroke();}else{q.beginPath();q.moveTo(x+24,y-38);q.lineTo(x+82,y-38);q.stroke();[34,58].forEach(a=>q.strokeRect(x+a,y-58,14,20));}});
+  P();q.lineWidth=1.5;q.beginPath();q.moveTo(40,188);q.quadraticCurveTo(160,194,284,188);q.stroke();q.fillStyle='rgba(240,160,170,.5)';q.beginPath();q.arc(284,34,10,0,7);q.fill();});}
+export const PICS={letter:drawLetter,canvas:drawCanvas,postcard:drawPostcard,chart:drawChart,starmap:drawStarmap,town:drawTown,portrait:drawPortrait,practice:drawPractice,route:drawRoute};
 // 掛著或立著的一張畫：回傳 {m, draw(s)}，進度變了就重畫
 function pic(parent,fn,w,h,x,y,z,o={}){const t=H.canvasTex(480,330,()=>{}),m=H.mesh(new T.PlaneGeometry(w,h),o.lit?new T.MeshBasicMaterial({map:t,toneMapped:false}):new T.MeshStandardMaterial({map:t,roughness:0.9}),x,y,z,parent);m.castShadow=false;
   return {m,draw(s){fn(t.image.getContext('2d'),480,330,s);t.needsUpdate=true;}};}
@@ -198,10 +212,14 @@ const BUILD={
 
     // 停住的大鐘（後牆中間）
     {const g=group(S,0.02,0,-3.5);rbox(0.86,0.34,0.5,woodD,0,0,0,g,0.05);rbox(0.66,1.35,0.4,wood,0,0.3,0,g,0.05);rbox(0.86,0.86,0.5,woodD,0,1.6,0,g,0.08);const top=cyl(0.43,0.43,0.48,woodD,0,0,0,g,28);top.rotation.x=Math.PI/2;top.position.set(0,2.46,0);sph(0.07,0xe7c46b,0,2.93,0,g,10);
-     const face=H.canvasTex(160,160,(q)=>{q.fillStyle='#fffaf0';q.beginPath();q.arc(80,80,78,0,7);q.fill();q.strokeStyle='#c9b28c';q.lineWidth=6;q.stroke();q.fillStyle='#5b4a3a';for(let i=0;i<12;i++){const a=i*Math.PI/6;q.beginPath();q.arc(80+Math.sin(a)*60,80-Math.cos(a)*60,i%3?3:6,0,7);q.fill();}
-       q.strokeStyle='#3b342c';q.lineCap='round';const hand=(a,l,w)=>{q.lineWidth=w;q.beginPath();q.moveTo(80,80);q.lineTo(80+Math.sin(a)*l,80-Math.cos(a)*l);q.stroke();};hand((3+10/60)*Math.PI/6,34,8);hand(10*Math.PI/30,50,5);q.beginPath();q.arc(80,80,6,0,7);q.fill();});
+     const face=H.canvasTex(160,160,(q)=>{q.fillStyle='#fffaf0';q.beginPath();q.arc(80,80,78,0,7);q.fill();q.strokeStyle='#c9b28c';q.lineWidth=6;q.stroke();q.fillStyle='#5b4a3a';for(let i=0;i<12;i++){const a=i*Math.PI/6;q.beginPath();q.arc(80+Math.sin(a)*60,80-Math.cos(a)*60,i%3?3:6,0,7);q.fill();}});
      const f=mesh(new T.CircleGeometry(0.33,36),new T.MeshStandardMaterial({map:face,roughness:0.8}),0,2.05,0.262,g);f.castShadow=false;
-     rbox(0.44,1.0,0.03,0x4a3527,0,0.46,0.195,g,0.03);cyl(0.012,0.012,0.6,0xe7c46b,0,0.78,0.225,g,6);sph(0.1,0xe7c46b,0,0.74,0.235,g,16).scale.z=0.35;const n=rbox(0.15,0.13,0.01,0xfff3c4,0.03,0.68,0.275,g,0.004);n.rotation.z=0.12;   // 鐘擺上的小紙條
+     // 指針和鐘擺：信送到以前停在三點十分，送到以後會走
+     const hand=(len,w,z)=>{const p=group(g,0,2.05,z);rbox(w,len,0.012,0x3b342c,0,-0.02,0,p,0.004).castShadow=false;return p;},hh=hand(0.17,0.034,0.272),mh=hand(0.25,0.022,0.282);{const c=cyl(0.026,0.026,0.02,0x3b342c,0,0,0,g,14);c.rotation.x=Math.PI/2;c.position.set(0,2.05,0.285);}
+     rbox(0.44,1.0,0.03,0x4a3527,0,0.46,0.195,g,0.03);const pd=group(g,0,1.38,0.225);cyl(0.012,0.012,0.6,0xe7c46b,0,-0.6,0,pd,6);sph(0.1,0xe7c46b,0,-0.64,0.01,pd,16).scale.z=0.35;const n=rbox(0.15,0.13,0.01,0xfff3c4,0.03,-0.7,0.05,pd,0.004);n.rotation.z=0.12;   // 鐘擺上的小紙條
+     const C=R.clock={h:3+10/60,to:null,on:false,sw:0,start(to){this.on=true;this.to=to;},set(on,to){this.on=on;this.to=null;this.h=on?to:3+10/60;this.sw=on?1:0;}};
+     R.tick.push((dt,t)=>{if(C.to!==null){const d=(C.to-C.h+12)%12;if(d<0.01){C.h=C.to;C.to=null;}else C.h=(C.h+Math.min(d,dt*Math.min(2.4,0.15+d*1.6)))%12;}else if(C.on)C.h=(C.h+dt/3600)%12;   // 上發條時轉到現在的時間，之後慢慢走
+       C.sw+=((C.on?1:0)-C.sw)*Math.min(1,dt*0.8);pd.rotation.z=Math.sin(t*2.6)*0.17*C.sw;hh.rotation.z=-C.h*Math.PI/6;mh.rotation.z=-(C.h%1)*Math.PI*2;});
      R.box(0.02,-3.5,0.46,0.3);spot(R,'clock',g,[0.02,-2.55],1.0,3.15);}
 
     // 圓窗（後牆右）：看得到燈塔；窗台上的圓石頭是玩家撿來的
@@ -225,12 +243,14 @@ const BUILD={
 
     // 矮櫃（右前方）：相框、花瓶。送滿 8 杯前相框是蓋著的
     {const g=group(S,3.85,0,0.95,-Math.PI/2);rbox(1.7,0.95,0.7,wood,0,0.08,0,g,0.06);rbox(1.8,0.08,0.8,woodD,0,1.0,0,g,0.04);[-0.42,0.42].forEach(x=>[0.18,0.58].forEach(y=>{rbox(0.74,0.34,0.05,0xb98a5e,x,y,0.34,g,0.03);sph(0.04,0xe7c46b,x,y+0.17,0.39,g,8);}));
-     const f=group(g,-0.12,1.08,0.05,0.62),tex=H.canvasTex(320,220,(q,w,h)=>drawPostcard(q,w,h));
+     const f=group(g,-0.44,1.08,0.05,0.62),tex=H.canvasTex(320,220,(q,w,h)=>drawPostcard(q,w,h));
      R.frameUp=group(f,0,0,0);{const p=group(R.frameUp,0,0.02,0);p.rotation.x=-0.16;rbox(0.82,0.6,0.05,woodD,0,0,0,p,0.03);const m=mesh(new T.PlaneGeometry(0.7,0.48),new T.MeshStandardMaterial({map:tex,roughness:0.85}),0,0.3,0.029,p);m.castShadow=false;rbox(0.06,0.4,0.04,woodD,0,0,-0.12,R.frameUp,0.01);}
      R.frameDown=group(f,0,0,0);{rbox(0.82,0.05,0.6,woodD,0,0,0,R.frameDown,0.02);rbox(0.62,0.012,0.4,0xc9b28c,0,0.05,0,R.frameDown,0.004);}
      // 花瓶：花的顏色跟著季節
      cyl(0.09,0.12,0.3,0x7c9ec4,0.58,1.08,0,g,18);R.flowers=[];for(let i=0;i<5;i++){const a=i*1.26,x=0.58+Math.cos(a)*0.12,z=Math.sin(a)*0.12,y=1.56+(i%2)*0.1;cyl(0.012,0.012,0.26,0x7a9a6c,0.58+Math.cos(a)*0.06,1.33,Math.sin(a)*0.06,g,5);const m=sph(0.085,new T.MeshStandardMaterial({roughness:0.8}),x,y,z,g,12);R.flowers.push(m.material);}
-     R.box(3.85,0.95,0.42,0.92);spot(R,'postcard',f,[2.95,1.05],1.0,2.15);}
+     // 燈塔來的信：送到以後立在相框和花瓶中間
+     const ml=R.mail=group(g,0.17,1.08,0.1,0.6);{const p=group(ml,0,0.01,0);p.rotation.x=-0.2;rbox(0.42,0.3,0.02,0xe6cf9f,0,0,0,p,0.006);R.mailPic=pic(p,drawLetter,0.4,0.275,0,0.15,0.013);rbox(0.05,0.2,0.03,woodD,0,0,-0.07,ml,0.01);}
+     R.box(3.85,0.95,0.42,0.92);spot(R,'postcard',f,[2.95,0.5],1.0,2.15);spot(R,'letter',ml,[2.95,1.3],0.8,1.8);}
 
     // 扶手椅（Mori 坐的）和旁邊的立燈
     const host={x:-1.55,z:0.15,ry:62*DEG,y:0.28,top:3.23};   // y＝坐在椅子上，離地高一點
@@ -252,6 +272,8 @@ const BUILD={
       // 進門時依進度布置：s＝{served 送過幾杯, req 完成幾次委託, season 季節 0～3, weather 天氣}
       dress(s){this.stones.visible=s.req>=1;this.stones.children.forEach((o,i)=>{o.visible=i<Math.min(6,2+s.req);});this.reply.visible=s.req>=6;
         this.frameUp.visible=s.served>=8;this.frameDown.visible=!this.frameUp.visible;
+        this.mail.visible=!!s.letter;this.mailPic.draw(s);this.clock.set(!!s.letter,s.night?11.2:8.25);   // 打烊後大約八點多，夜間營業後十一點多
+       
         const fl=[[0xf6b8c8,0xf7e08f,0xffffff],[0xf08a78,0xf7d06a,0xb7a2dc],[0xe0894a,0xd8b04a,0xb8604a],[0xc8493f,0xf2f6f4,0xc8493f]][s.season]||[];this.flowers.forEach((m,i)=>m.color.setHex(fl[i%3]||0xffffff));
         drawView(this.view,s);this.beam.position.set(0.29,2.19,0.045);}});},
 
@@ -407,7 +429,7 @@ const BUILD={
 
     // 右前方的小櫃子：舊名牌，跟她夠熟之前蓋著布
     {const g=group(S,3.92,0,0.9,-Math.PI/2);rbox(1.35,0.9,0.62,wood,0,0.06,0,g,0.05);rbox(1.45,0.07,0.7,woodD,0,0.94,0,g,0.03);[0.16,0.52].forEach(y=>{rbox(1.16,0.3,0.05,0x8a6c58,0,y,0.3,g,0.03);sph(0.04,gold,0,y+0.15,0.35,g,8);});const p=group(g,-0.1,1.01,0.02,0.55);
-     R.plate=group(p,0,0,0);{const t=H.canvasTex(300,190,q=>{q.fillStyle='#efe6d2';q.fillRect(0,0,300,190);q.strokeStyle='#a98a5c';q.lineWidth=10;q.strokeRect(8,8,284,174);TXT(q,'Null',150,76,44,'#b3aca0');q.strokeStyle='#8f887c';q.lineWidth=6;q.beginPath();q.moveTo(92,62);q.lineTo(210,58);q.stroke();'Vega'.split('').forEach((c,i)=>TXT(q,c,98+i*36,148,52,['#6a6cae','#d98f7e','#7fa58a','#e0a83e'][i]));});rbox(0.74,0.5,0.05,wood,0,0,-0.03,R.plate,0.02);mesh(new T.PlaneGeometry(0.68,0.44),new T.MeshStandardMaterial({map:t,roughness:0.9}),0,0.25,0.0,R.plate).castShadow=false;R.plate.rotation.x=-0.15;}
+     R.plate=group(p,0,0,0);{const t=H.canvasTex(300,190,q=>{q.fillStyle='#efe6d2';q.fillRect(0,0,300,190);q.strokeStyle='#a98a5c';q.lineWidth=10;q.strokeRect(8,8,284,174);TXT(q,'Null',150,76,44,'#b3aca0');q.strokeStyle='#8f887c';q.lineWidth=6;q.beginPath();q.moveTo(92,62);q.lineTo(210,58);q.stroke();'Vega'.split('').forEach((c,i)=>TXT(q,c,98+i*36,148,52,['#6f9a7c','#5f7fc0','#dd8058','#e0ab36'][i]));});rbox(0.74,0.5,0.05,wood,0,0,-0.03,R.plate,0.02);mesh(new T.PlaneGeometry(0.68,0.44),new T.MeshStandardMaterial({map:t,roughness:0.9}),0,0.25,0.0,R.plate).castShadow=false;R.plate.rotation.x=-0.15;}
      R.cloth=group(p,0,0,0);{rbox(0.78,0.46,0.16,0x8f93c9,0,0,-0.03,R.cloth,0.08);rbox(0.92,0.06,0.34,0x8f93c9,0,0,-0.03,R.cloth,0.03);}
      cyl(0.07,0.09,0.24,0x7fa7c6,0.48,1.01,0,g,14);[0,1,2].forEach(i=>{cyl(0.01,0.01,0.3,0x7a9a6c,0.48+(i-1)*0.05,1.2,0,g,5);mesh(new T.OctahedronGeometry(0.06,0),star,0.48+(i-1)*0.09,1.52+(i%2)*0.07,0,g).castShadow=false;});
      R.box(3.92,0.9,0.36,0.74);spot(R,'plate',p,[2.98,1.05],0.9,2.1);}
@@ -458,7 +480,8 @@ const BUILD={
     {const g=group(S,3.6,0,-1.35);rbox(1.45,0.32,2.2,wood,0,0.08,0,g,0.08);rbox(1.36,0.24,2.06,cream,0,0.38,0,g,0.1);rbox(1.46,0.18,1.35,0xe9a08f,0,0.5,0.36,g,0.08);for(let i=0;i<9;i++)rbox(0.34,0.015,0.34,pc[(i*5)%6],-0.4+(i%3)*0.4,0.678,0.0+(i/3|0)*0.4,g,0.006).castShadow=false;const p=sph(0.38,0xfffaf0,0,0.72,-0.72,g,18);p.scale.set(1.3,0.42,0.65);R.box(3.6,-1.35,0.76,1.16);}
 
     // 畫著小泡的那張畫：先背對著放，熟了才轉過來
-    {const g=group(S,3.72,0,0.95,-60*DEG);[-0.4,0.4].forEach(x=>rod(g,[x*1.2,0,0.16],[x*0.4,1.85,-0.1],0.035,0.03,wood,8));rod(g,[0,0,-0.6],[0,1.75,-0.12],0.03,0.03,wood,8);rbox(1.3,0.05,0.16,wood,0,0.56,0.12,g,0.02);const c=group(g,0,0.61,0.08);c.rotation.x=-0.12;rbox(1.24,0.88,0.05,0xeadcc2,0,0,0,c,0.015);R.you=pic(c,drawPortrait,1.16,0.8,0,0.44,0.032);
+    {const g=group(S,3.72,0,0.95,-60*DEG);[-0.4,0.4].forEach(x=>rod(g,[x*1.2,0,0.16],[x*0.4,1.85,-0.1],0.035,0.03,wood,8));rod(g,[0,0,-0.6],[0,1.75,-0.12],0.03,0.03,wood,8);rbox(1.3,0.05,0.16,wood,0,0.56,0.12,g,0.02);const c=group(g,0,0.61,0.08);c.rotation.x=-0.12;rbox(1.24,0.88,0.05,0xeadcc2,0,0,0,c,0.015);R.you=pic(c,(q,w,h,s)=>(s.served>=12?drawCanvas:drawPortrait)(q,w,h),1.16,0.8,0,0.44,0.032);   // 滿 12 杯後畫像搬到咖啡店門口，這裡換新畫布
+     
      R.turned=group(c,0,0,0.03);{rbox(1.24,0.88,0.03,0xd9c6a4,0,0,0,R.turned,0.01);[-0.56,0.56].forEach(x=>rbox(0.09,0.88,0.05,wood,x,0,0.02,R.turned,0.01));[0.02,0.4,0.79].forEach(y=>rbox(1.24,0.08,0.05,wood,0,y,0.02,R.turned,0.01));}
      R.box(3.72,0.95,0.45,0.5);spot(R,'portrait',g,[2.8,1.3],0.9,2.2);}
     stool(S,1.25,0.95,0xe58f8f);sideTable(R,2.0,-0.2,wood,0xf7d46a,0x9ab87a);
@@ -569,6 +592,9 @@ function drawView(tex,s,what='lighthouse'){const q=tex.image.getContext('2d'),we
   q.fillStyle='#ffe6a0';q.fillRect(169.5,101,10,11);q.fillStyle='#6f4038';q.beginPath();q.moveTo(166,101);q.lineTo(174.5,91);q.lineTo(183,101);q.fill();
   }
   if(what!=='field')[['#d8b7bd',188],['#ead0c8',206],['#f7e6d8',226]].forEach(([c,y],r)=>{q.fillStyle=c;for(let i=-1;i<8;i++){q.beginPath();q.arc(i*40+r*17,y+(i%2)*5,24,0,7);q.fill();}q.fillRect(0,y+8,256,60);});
+  // 夜間營業之後才去：整片暗下來，星星和月亮變清楚
+  if(s.night){q.fillStyle='rgba(22,26,66,.62)';q.fillRect(0,0,256,256);if(!wet){for(let i=0;i<46;i++){q.fillStyle=`rgba(255,247,222,${0.4+(i%4)*0.15})`;q.beginPath();q.arc(rnd(i)*256,rnd(i+300)*(what==='field'?120:100),0.9+(i%3)*0.5,0,7);q.fill();}q.fillStyle='#fff0c4';q.beginPath();q.arc(58,46,13,0,7);q.fill();}
+    if(what==='lighthouse'){q.fillStyle='#ffe6a0';q.fillRect(169.5,101,10,11);}if(what==='mill'){q.fillStyle='#ffe0a0';q.fillRect(163,128,10,12);}}
   wetSnow(q,s);tex.needsUpdate=true;}
 function wetSnow(q,s){
   if(s.weather==='rain'){q.strokeStyle='rgba(235,240,250,.6)';q.lineWidth=2;for(let i=0;i<46;i++){const x=(i*61)%256,y=(i*97)%256;q.beginPath();q.moveTo(x,y);q.lineTo(x-4,y+14);q.stroke();}}

@@ -9,6 +9,7 @@ const AT={
   flagPoles:[[-5.2,4.4],[5.2,4.4],[6.4,10.2],[-6.3,10.4]],
   terrace:[-9.2,10.6],swing:[-13.6,-16.5],balloon:[-10.3,-7.6],
   moon:[8.9,10.8],wish:[3.7,20.3],
+  easel:[5.9,0.3,-0.2],                                                               // 咖啡店外的畫架（Juno 送的畫），[x,z,轉向]
   starPath:[4.1,13.3,27.8,19.3],                                                      // 廣場 → 觀景台的小路
   flies:[[-14.4,27.4,5,3],[-9.2,10.6,3,3],[-13.2,-15.5,3,3],[0,8.4,6,6],[-3.6,-29,3.5,3]],   // [x,z,左右範圍,前後範圍]
 };
@@ -16,14 +17,17 @@ const COLS=[0xe59a86,0xf2cf7e,0x9cc3a0,0x8fb3d9,0xf4ecdc];
 const built={},TICK=[],HALO=[];
 let seasonNow=null;
 
+export let easelG=null;   // 畫架整組（可以點）
 export function init(three,helpers){T=three;H=helpers;}
 // 買了（或讀檔）時呼叫：level＝目前等級。已經蓋好的不會重蓋
 export function set(id,level){
   for(let l=(built[id]||0)+1;l<=level;l++){BUILD[id](l);built[id]=l;}
   if(level)season(seasonNow);}
 // 剛買到的東西在哪裡（放煙霧特效用）
-export function where(id,level){const p={flower:AT.flower[level-1]?.[1],flags:AT.flagPoles[0],terrace:AT.terrace,swing:AT.swing,balloon:AT.balloon,moon:AT.moon,stars:AT.starPath,flies:AT.flies[1],wish:AT.wish}[id];
+export function where(id,level){const p={flower:AT.flower[level-1]?.[1],flags:AT.flagPoles[0],terrace:AT.terrace,swing:AT.swing,balloon:AT.balloon,moon:AT.moon,stars:AT.starPath,flies:AT.flies[1],wish:AT.wish,easel:AT.easel}[id];
   return p?new T.Vector3(p[0],0,p[1]):null;}
+// 站在畫架前面看畫的位置
+export const easelSpot=()=>{const [x,z,a]=AT.easel;return new T.Vector3(x+Math.sin(a)*1.25,0,z+Math.cos(a)*1.25);};
 // 每格畫面更新。o＝{time,glow（0 白天～1 晚上）,pos（主角位置）}
 export function update(dt,o){for(const f of TICK)f(dt,o);
   for(const s of HALO){s.visible=o.glow>0.03;s.material.opacity=o.glow*(0.42+0.1*Math.sin(o.time*1.7+s.position.x));}}
@@ -73,6 +77,17 @@ const BUILD={
     for(let i=0;i<9;i++){const a=-0.76+i*0.19,b=((i*37)%5-2)*0.075;const f=H.sph(0.17,named('Leaf_bed',{color:0x86ad7d}),a,0.56,b*0.6,g,10);f.scale.set(1,0.75,1);
       H.sph(0.105,flower(i%3),a,0.74+(i%2)*0.09,b,g,10).scale.set(1.15,0.8,1.15);H.sph(0.045,H.mat(0xf2cf7e),a,0.82+(i%2)*0.09,b+0.02,g,8);}
     finish(g);const side=Math.abs(Math.sin(ry))>0.5;H.addCol(x,z,side?0.35:0.98,side?0.98:0.35,0.9);}},
+
+  // 畫架：Juno 送的畫（不是買的，送滿 12 杯後出現），頂上掛一盞小燈，晚上也看得到
+  easel(){const [x,z,a]=AT.easel,g=easelG=group(x,z,a);g.userData.noPick=false;
+    [-1,1].forEach(s=>rod(V(s*0.62,0,0.3),V(s*0.12,2.15,-0.12),0.045,WOOD,g));rod(V(0,0,-0.72),V(0,2.0,-0.16),0.04,WOODD,g);rod(V(-0.42,0.95,0.12),V(0.42,0.95,0.12),0.03,WOODD,g);
+    H.rbox(1.6,0.07,0.2,WOOD,0,0.62,0.22,g,0.02);H.rbox(0.3,0.09,0.12,WOODD,0,1.86,-0.02,g,0.02);
+    const c=new T.Group();c.position.set(0,0.69,0.2);c.rotation.x=-0.17;g.add(c);H.rbox(1.6,1.13,0.05,WOODD,0,0,-0.01,c,0.02);H.rbox(1.5,1.03,0.04,CREAM,0,0.05,0.005,c,0.01);
+    rod(V(0,2.1,-0.12),V(0,2.32,0.34),0.022,0x5b6a80,g);H.sph(0.1,glow('easel',0xffe2a0,0.4),0,2.22,0.36,g,12);
+    [[-0.5,0xe58f8f],[-0.36,0x8fb8e0],[-0.22,0xf7d46a]].forEach(([px,col])=>H.cyl(0.055,0.05,0.09,col,px,0.69,0.27,g,10));
+    H.addCol(x,z,0.72,0.42,1.9);finish(g);halo(0,2.1,0.5,2.4,0xffdf9a,g);
+    // 畫：合併零件時會丟掉貼圖座標，所以最後才掛上去
+    const t=H.canvasTex(480,330,q=>H.portrait(q,480,330)),p=H.mesh(new T.PlaneGeometry(1.4,0.9625),new T.MeshStandardMaterial({map:t,roughness:0.9,emissive:0xffffff,emissiveMap:t,emissiveIntensity:0.28}),0,0.69+0.565*Math.cos(0.17)+0.035*Math.sin(0.17),0.2-0.565*Math.sin(0.17)+0.035*Math.cos(0.17),g);p.rotation.x=-0.17;p.castShadow=false;p.receiveShadow=true;},
 
   // 彩旗：廣場四根木桿，和咖啡店屋簷之間拉三角旗，會隨風擺
   flags(){const g=group(0,0),top=3.35,P=AT.flagPoles.map(([x,z])=>V(x,top,z));
