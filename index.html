@@ -39,12 +39,14 @@
     <dt class="kb"><kbd>Space</kbd></dt><dd class="kb">跳</dd>
     <dt class="kb"><kbd>E</kbd></dt><dd class="kb">沖煮、送餐、聊天</dd>
     <dt class="kb"><kbd>Shift</kbd></dt><dd class="kb">按一下開始穿牆，再按一次停止；會消耗靈力，用完會自動停</dd>
+    <dt class="kb"><kbd>R</kbd></dt><dd class="kb">安排這趟：自己選送給誰、先後順序（不用也沒關係）</dd>
     <dt class="kb"><kbd>J</kbd></dt><dd class="kb">咖啡簿（含客人喜好）</dd>
     <dt class="kb"><kbd>B</kbd></dt><dd class="kb">小店：升級、布置小鎮</dd>
     <dt class="kb">載入模型</dt><dd class="kb">選取 Blender 匯出的 char_player、char_mori、char_pip、char_vega、char_juno、char_lulu、char_pom 的 .glb 檔，換成精緻模型</dd>
     <dt>點擊</dt><dd>走過去；點客人或咖啡機會自動互動</dd>
     <dt class="tc">搖桿</dt><dd class="tc">按住螢幕左半邊拖曳就能移動，越往外推走越快</dd>
     <dt class="tc">穿牆</dt><dd class="tc">點「穿牆」開始，再點一次停止；靈力用完會自動停</dd>
+    <dt class="tc">安排這趟</dt><dd class="tc">在咖啡機旁可以自己選送給誰、先後順序（不用也沒關係）</dd>
     <dt class="tc">轉視角</dt><dd class="tc">右半邊拖曳；兩指縮放</dd>
     <dt class="tc">互動</dt><dd class="tc">走近後按下方綠色按鈕，或直接點客人、咖啡機</dd>
     <dt class="kb">拖曳／滾輪</dt><dd class="kb">轉動視角／縮放</dd>
@@ -98,6 +100,14 @@
   <h3 class="sub">目前知道的喜好</h3>
   <ul id="topHints" class="hints"></ul>
 </aside>
+<aside id="plan" class="panel hidden" aria-label="安排這趟">
+  <button class="x" type="button" data-close="plan" aria-label="關閉">×</button>
+  <h2>安排這趟</h2>
+  <p id="planInfo"></p>
+  <ul id="planList" class="planlist"></ul>
+  <button id="planGo" class="act wide" type="button"></button>
+  <button id="planClear" class="act wide alt" type="button"></button>
+</aside>
 <aside id="day" class="panel center hidden" aria-label="打烊小結">
   <h2 id="dayTitle">打烊了</h2>
   <p id="dayText">今天辛苦了。小鎮的燈一盞一盞亮起來。</p>
@@ -113,6 +123,7 @@
   <div class="side l"></div>
   <div class="mid">
     <button id="act" class="act hidden" type="button"><kbd>E</kbd><span id="actTxt"></span></button>
+    <button id="planBtn" class="act sub2 hidden" type="button"><kbd>R</kbd><span id="planTxt">安排這趟</span></button>
     <p id="hint">跟著綠色箭頭走到<b>咖啡機</b></p>
   </div>
   <div class="side r tools">
@@ -136,6 +147,7 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import * as Parts from './movable.js';
 import {DRINKS,DK,TOPS,LIKES,STORIES,BIRTH,STORY_AT,LINES,SEASONS,WEATHER,ITEMN,HOME_NAME,ARRIVALS,SECRETS,REQ_STORY_AT,REQ_STORIES,SPECIALS,PAIR_TALK} from './data.js';   // 文字與設定資料（台詞、故事、季節…）
 import * as Decor from './decor.js';   // 小店買的小鎮裝飾：長相、位置
+import * as Plan from './plan.js';   // 「安排這趟」的規則：杯子怎麼分給客人
 import * as MC from './model-config.js';   // 模型設定：檔名清單、角色資料、各模型的擺放位置
 const DEG=Math.PI/180;   // 設定檔的角度用「度」，乘上 DEG 換成程式用的弧度
 let PP=null;
@@ -881,7 +893,7 @@ function bubbleFrame(g){
 function drawBubble(n){
   const sleeping=NIGHT.on&&n.id==='mori';
   const txt=n.say||(sleeping?'Zz…':'');
-  const key=(txt?'s:'+txt:(n.order||''))+(n.likeKnown?'k':'')+(n.reqC&&!n.reqC.done?'r':'');
+  const key=(txt?'s:'+txt:(n.order||''))+(n.likeKnown?'k':'')+(n.reqC&&!n.reqC.done?'r':'')+'#'+planNo(n);
   if(key===n.bkey)return;n.bkey=key;n.bubble.visible=!!(txt||n.order);if(!txt&&!n.order)return;
   const g=n.bc.getContext('2d');bubbleFrame(g);
   if(txt){g.fillStyle='#2e3a31';g.textAlign='center';g.textBaseline='middle';
@@ -897,7 +909,11 @@ function drawBubble(n){
   const rqb=n.reqC&&!n.reqC.done&&n.order===n.reqC.d;
   g.fillText(nm,114,(n.likeKnown||rqb)?58:76);
   if(rqb||n.likeKnown){g.font='700 28px "Noto Sans TC",sans-serif';g.fillStyle=rqb?'#c06d55':'#a0653e';g.fillText(rqb?'委託＋'+TOPS[n.reqC.top].name:'最愛＋'+likeName(n),116,106);}
+  const no=planNo(n);if(no){g.fillStyle='#5f8466';g.beginPath();g.arc(272,36,24,0,7);g.fill();g.fillStyle='#fff';g.textAlign='center';g.font='700 32px "Noto Sans TC",sans-serif';g.fillText(no,272,38);}   // 安排好的順序
   n.bt.needsUpdate=true;}
+// 「安排這趟」的名單：[{id:客人, no:第幾張訂單}]，照送的順序排。訂單編號用來分辨同一位客人的新舊訂單
+const PLAN=[];
+function planNo(n){return n.order?PLAN.findIndex(e=>e.id===n.id)+1:0;}
 
 const P={g:new THREE.Group(),tray:new THREE.Group(),sh:blob(1.6),blinkT:2};scene.add(P.g);
 {const t=P.tray;rbox(1.04,0.07,0.74,C.wood,0,-0.07,0,t,0.03);[0.36,-0.36].forEach(z=>rbox(1.04,0.12,0.05,C.woodD,0,-0.02,z,t,0.02));rbox(0.05,0.42,0.05,C.woodD,0,0,0,t,0.02);rbox(0.72,0.05,0.05,C.woodD,0,0.4,0,t,0.02);P.trayBase=[...t.children];}
@@ -1210,6 +1226,7 @@ let saveReady=false;   // 讀檔完成前不存，免得把舊存檔蓋掉
 function snapDay(){const D={};['total','spawned','done','earned','liked','items','pages','drank','over','open','closed','bonus'].forEach(k=>D[k]=DAY[k]);
   return {day:DAY.n,night:NIGHT.on,D,snacks,ev:EVENT.armed,evt:snapEvent(),stats:{...STATS},
     tray:tray.map(c=>[c.d,c.top||'']),orders:Object.fromEntries(NPCS.filter(n=>n.order).map(n=>[n.id,n.order])),
+    ono:Object.fromEntries(NPCS.filter(n=>n.order).map(n=>[n.id,n.ono|0])),plan:PLAN.map(e=>[e.id,e.no]),
     reqs:REQS.map(r=>({k:r.type+'/'+r.who,done:r.done?1:0,got:r.got|0,stage:r.stage|0,seen:r.seen?1:0,parts:r.parts?r.parts.map(q=>q.got):null})),
     items:ITEMS.filter(it=>!it.ev).map(it=>[it.type,it.kind||'',+it.x.toFixed(2),+it.z.toFixed(2),+(it.y||0).toFixed(2),it.req?REQS.indexOf(it.req):-1,it.star?1:0,it.dew?1:0])};}
 // 照存檔把今天接回來（存檔的天數要和現在一樣）。回傳 false 表示接不上，改成重新開始這一天
@@ -1225,7 +1242,8 @@ function restoreDay(c){if(!c||c.day!==DAY.n||!c.D)return false;
     else if(INV[type]!==undefined)collectItem(type,x,z,y);}
   tray.length=0;(c.tray||[]).forEach(([d,top])=>{if(DRINKS[d]&&tray.length<cap)tray.push({d,top:top||null});});
   snacks=Math.min(c.snacks|0,snackMax);Object.assign(STATS,c.stats||{});EVENT.armed=!!c.ev;restoreEvent(c.evt);
-  NPCS.forEach(n=>{const o=c.orders?.[n.id];if(o&&DRINKS[o])n.order=o;});
+  NPCS.forEach(n=>{const o=c.orders?.[n.id];if(o&&DRINKS[o]){n.order=o;n.ono=c.ono?.[n.id]|0;}});
+  PLAN.length=0;(c.plan||[]).forEach(([id,no])=>PLAN.push({id,no}));prunePlan();
   envT=NIGHT.on?2:DAY.done/DAY.total;if(DAY.open&&!NIGHT.on&&OPEN_SIGN.board)OPEN_SIGN.board.rotation.y=Math.PI;
   renderTray();renderReqs();
   if(DAY.over)drinkLeftovers();   // 舊存檔打烊時托盤還有飲料：也喝掉
@@ -1234,7 +1252,7 @@ function restoreDay(c){if(!c||c.day!==DAY.n||!c.D)return false;
 
 /* ---------- 互動 ---------- */
 const MACH={kind:'machine',name:'咖啡機',ip:new THREE.Vector3(0,0.15,-6.35),range:1.8,top:new THREE.Vector3(0,3.9,-7.75)};
-const TOPST={kind:'tops',name:'配料台',ip:new THREE.Vector3(2.7,0.15,-6.35),range:1.3,loc:new THREE.Vector3(2.7,0,-7.7)};
+const TOPST={kind:'tops',name:'配料台',ip:new THREE.Vector3(2.7,0.15,-6.35),range:1.3,loc:new THREE.Vector3(2.7,0,-7.7),top:new THREE.Vector3(2.7,3.3,-7.7)};
 const SNACK={kind:'snack',name:'甜點櫃',ip:new THREE.Vector3(-2.6,0.15,-6.35),range:1.3,loc:new THREE.Vector3(-2.6,0,-7.6)};
 // 配料台上的三個罐子
 Object.values(TOPS).forEach((t,i)=>{const x=2.45+i*0.25;cyl(0.09,0.09,0.2,new THREE.MeshStandardMaterial({color:0xe6eee8,roughness:0.1,transparent:true,opacity:0.6}),x,1.65,-7.7,CI.tops,12);sph(0.07,new THREE.Color(t.col).getHex(),x,1.72,-7.7,CI.tops,8);});
@@ -1270,12 +1288,19 @@ function nextToast(){const it=toastQ.shift();const t=$('toast');if(!it){t.classL
 
 function needed(){const want=NPCS.filter(n=>n.order).map(n=>n.order);const have_=tray.map(c=>c.d);
   return want.filter(d=>{const i=have_.indexOf(d);if(i>=0){have_.splice(i,1);return false;}return true;});}
+// 卡住了：托盤滿了，卻沒有一杯是現在有人要的。這時在咖啡機旁小泡會自己喝掉一杯，騰出位子
+function trayStuck(){const w=NPCS.filter(n=>n.order).map(n=>n.order);return tray.length>=cap&&w.length>0&&!tray.some(c=>w.includes(c.d));}
+function sipOne(){const keep=Plan.reserved(tray,allWants());let i=tray.findIndex((c,k)=>!keep.has(k));if(i<0)i=0;
+  const [c]=tray.splice(i,1);DAY.drank=(DAY.drank||0)+1;renderTray();oneShot(P,'happy');toast(`這些暫時沒人要，小泡先喝掉一杯${DRINKS[c.d].name}，騰出位子`,3);}
 function brew(){
+  if((DAY.open||NIGHT.on)&&trayStuck())sipOne();
   if(!DAY.open&&!NIGHT.on){const room=cap-tray.length;if(!room){toast('托盤滿了');return;}
     const pre=[...new Set([...REQS.filter(r=>r.type==='combo'&&!r.done).map(r=>r.d),'latte','cocoa','matcha'])].filter(d=>!tray.some(c=>c.d===d)).slice(0,room);
     if(!pre.length){toast('先沖好的已經夠了，去翻牌開店吧');return;}
     tray.push(...pre.map(d=>({d,top:null})));trip=0;renderTray();toast('先沖好了：'+pre.map(d=>DRINKS[d].name).join('、')+'。開店後客人點到就能直接送（放太久會變涼）',4);chime([523,659,784]);steam(16);return;}
   const need=needed();
+  // 有安排順序時，名單上還缺的先沖
+  if(PLAN.length){const first=planState().miss.map(w=>w.d);first.forEach(d=>{const i=need.indexOf(d);if(i>=0)need.splice(i,1);});need.unshift(...first);}
   if(!need.length){toast(tray.length?'托盤上的飲料已經夠送了':DAY.over?'今天的訂單都送完了':'現在沒有人點單，四處逛逛吧');return;}
   const room=cap-tray.length;if(!room){toast('托盤滿了，先送一些出去');return;}
   const add=need.slice(0,room);tray.push(...add.map(d=>({d,top:null})));trip=0;renderTray();
@@ -1293,14 +1318,19 @@ function takeSnack(){if(!snackMax){toast('在小店買「點心櫃」就能拿�
 function deliver(n){
   if(n.state==='arriving'){welcome(n);return;}
   if(handleSpecial(n))return;
-  const L=LINES[n.id];
+  const L=LINES[n.id],planNo0=planNo(n);
   if(!n.order){
     if(NIGHT.on&&n.id==='mori'){say(n,pick(L.nightNear));return;}
     say(n,pick(NIGHT.on?L.nightNear:(DAY.over||envT>0.8)&&L.dusk?L.dusk:L.idle));n.joy=0.8;chime([659]);return;}
   const rq=n.reqC&&!n.reqC.done?n.reqC:null;
-  let i=rq?tray.findIndex(c=>c.d===rq.d&&c.top===rq.top&&c.d===n.order):-1;if(i<0)i=tray.findIndex(c=>c.d===n.order&&isLiked(n,c));if(i<0)i=tray.findIndex(c=>c.d===n.order&&c.top==='season');if(i<0)i=tray.findIndex(c=>c.d===n.order);
+  // 挑一杯給他：先避開留給別人的（別人委託指定的、安排好要給別人的）；只剩那杯時還是可以送，會提醒一聲
+  const W=wantOf(n),all=allWants(),st=planState(),mine=st.cup.get(n.id);let i=mine??-1,from='';
+  if(i<0)i=Plan.pickCup(tray,W,all,new Set(st.cup.values()));
+  if(i<0){i=Plan.pickCup(tray,W,all,new Set(),true);
+    if(i>=0)from=Plan.reserved(tray,all,n.id).get(i)||[...st.cup].find(([,k])=>k===i)?.[0]||'';}
   if(i<0){toast(`托盤上沒有${DRINKS[n.order].name}，先回咖啡機沖一杯`);return;}
   const cup=tray[i];tray.splice(i,1);trip++;
+  if(from)toast(`這杯原本要留給 ${nameOf(from)}，記得再沖一杯`,3.4);
   let h=2;const parts=[];
   const tb=trip>=3?2:trip===2?1:0;if(tb){h+=tb;parts.push(`一趟第 ${trip} 杯 +${tb}`);}
   const liked=isLiked(n,cup),seasonal=cup.top==='season';
@@ -1323,6 +1353,7 @@ function deliver(n){
   else if(!liked&&!cup.top&&!n.likeKnown&&(!n.hintHeard||Math.random()<0.4)){n.hintHeard=true;sayKeep(n,n.hintTxt.replace(/[「」]/g,''),4);toast(`${n.name} 好像喜歡什麼配料……記在咖啡簿裡了`);}
   const k=STORY_AT.indexOf(n.served);
   if(k>=0){DAY.pages++;toast(`咖啡簿新增一頁：${n.name}`);renderBook();}
+  if(planNo0){prunePlan();if(!PLAN.length&&DAY.done<DAY.total)toast('這趟安排的都送完了！');}
   if(DAY.done>=DAY.total){DAY.over=true;DAY.overT=2.2;setTimeout(drinkLeftovers,1300);}   // 送完最後一杯，稍等一下把多的喝掉
   save();
   chime(h>=5?[659,784,988,1319,1568]:h>=3?[659,784,988,1319]:[659,784,988]);
@@ -1601,7 +1632,7 @@ function showDaySummary(){const first=!DAY.closed;
   $('nightBtn').textContent=(CLOCK.dayIn===7&&(CLOCK.season===1||CLOCK.season===3))?`夜間營業（今晚是${s.fest}）`:'夜間營業（4 杯）';
   $('dayNext').textContent=`${NIGHT.on?'睡覺':'直接睡覺'}，開始第 ${DAY.n+1} 天`;
   toggle('day',true);if(first)chime([523,659,784,1047,1319]);}
-function resetNPCs(night){NPCS.forEach((n,i)=>{n.pos[0]=n.home[0];n.pos[1]=n.home[1];n.pos[2]=n.home[2];n.ri=1;n.wait=0.5+i;npcSync(n);n.order=null;n.bkey='x';n.cool=night?2+i*3:2+i*4;n.greeted=false;n.metToday=false;hush(n);n.chatT=0;});NPCS.forEach(n=>{if(n.state==='arriving')placeArriving(n);});trip=0;}
+function resetNPCs(night){PLAN.length=0;NPCS.forEach((n,i)=>{n.pos[0]=n.home[0];n.pos[1]=n.home[1];n.pos[2]=n.home[2];n.ri=1;n.wait=0.5+i;npcSync(n);n.order=null;n.bkey='x';n.cool=night?2+i*3:2+i*4;n.greeted=false;n.metToday=false;hush(n);n.chatT=0;});NPCS.forEach(n=>{if(n.state==='arriving')placeArriving(n);});trip=0;}
 function newDay(first){
   if(!first){STATS.lastServed=STATS.dayServed;STATS.stoneYesterday=STATS.stoneToday;DAY.n++;}
   STATS.dayServed=0;STATS.stoneToday=false;NIGHT.on=false;
@@ -1626,10 +1657,55 @@ function startNight(){
 /* 目前目標 */
 function objective(){
   if(!DAY.open&&!NIGHT.on)return OPEN_SIGN;
+  if(PLAN.length){const st=planState();
+    // 還在店裡、有人指定配料但還沒加：先去配料台（走出店門就當作不加了）
+    if(inCafe(pos)&&st.list.some(w=>w.rq&&st.cup.has(w.id)&&tray[st.cup.get(w.id)].top!==w.rq.top))return TOPST;
+    const w=st.list.find(w=>st.cup.has(w.id));if(w)return NPCS.find(n=>n.id===w.id);
+    if(st.list.length&&tray.length<cap)return MACH;}
   const can=NPCS.filter(n=>n.order&&tray.some(c=>c.d===n.order));
   if(can.length){can.sort((a,b)=>a.ip.distanceTo(pos)-b.ip.distanceTo(pos));return can[0];}
-  if(needed().length&&tray.length<cap)return MACH;
+  if(needed().length&&(tray.length<cap||trayStuck()))return MACH;
   return null;}
+
+/* ---------- 安排這趟：自己選送給誰、先後順序（規則在 plan.js）。不安排就照舊自動 ---------- */
+function wantOf(n){return {id:n.id,d:n.order,rq:n.reqC&&!n.reqC.done&&(!NIGHT.on||n.reqC.d===n.order)?{d:n.reqC.d,top:n.reqC.top}:null,liked:c=>isLiked(n,c)};}
+function allWants(){return NPCS.filter(n=>n.state==='resident'&&npcOut(n)).map(wantOf);}
+// 名單裡已經送完、換了新訂單、不在鎮上的拿掉
+function prunePlan(list=PLAN){for(let i=list.length-1;i>=0;i--){const n=NPCS.find(x=>x.id===list[i].id);if(!n||!n.order||n.ono!==list[i].no||!npcOut(n))list.splice(i,1);}}
+function planState(list=PLAN){prunePlan(list);const L=list.map(e=>wantOf(NPCS.find(n=>n.id===e.id)));return {list:L,...Plan.assign(tray,L,allWants())};}
+const atMach=()=>Math.hypot(MACH.ip.x-pos.x,MACH.ip.z-pos.z)<2.4;
+const canPlan=()=>(DAY.open||NIGHT.on)&&!DAY.over&&NPCS.some(n=>n.order);
+let DRAFT=[],planKey='';   // 面板上正在選的名單，按下確認才生效
+function openPlan(){if(!$('plan').classList.contains('hidden')){$('plan').classList.add('hidden');return;}
+  if(!canPlan()){toast(DAY.open||NIGHT.on?'現在還沒有人點單，等一下再安排':'開店後有人點單，才能安排順序');return;}
+  DRAFT=PLAN.map(e=>({...e}));planKey='';toggle('plan',true);renderPlan();}
+// 這位客人能不能加進名單：托盤上有他的杯子，或在咖啡機旁而且還放得下
+function planFits(list){const m=planState(list).miss.length;return m<=Math.max(atMach()?cap-tray.length:0,planState().miss.length);}
+function renderPlan(){prunePlan(DRAFT);const st=planState(DRAFT),room=cap-tray.length-st.miss.length,here=atMach();
+  const key=JSON.stringify([DRAFT,tray.map(c=>[c.d,c.top]),NPCS.map(n=>[n.order,n.likeKnown,n.hintHeard]),here,cap,PLAN.length]);if(key===planKey)return;planKey=key;
+  $('planInfo').textContent=here?`點一下客人加入，再點一下取消。托盤還可以放 ${Math.max(0,room)} 杯。`:'離咖啡機比較遠，現在只能調整托盤上已經有的飲料。';
+  const O=NPCS.filter(n=>n.order&&npcOut(n)),no=n=>DRAFT.findIndex(e=>e.id===n.id);
+  O.sort((a,b)=>(no(a)<0?99:no(a))-(no(b)<0?99:no(b)));
+  $('planList').innerHTML=O.map(n=>{const k=no(n),w=wantOf(n),on=k>=0,c=on&&st.cup.has(n.id)?tray[st.cup.get(n.id)]:null;
+    const like=w.rq?`<em>委託：要加${TOPS[w.rq.top].name}</em>`:n.likeKnown?`最愛${likeName(n)}`:n.hintHeard?n.hintTxt:'喜好還不知道';
+    const fit=on||planFits([...DRAFT,{id:n.id,no:n.ono}]);
+    const cup=on?(c?(w.rq&&c.top!==w.rq.top?`已有杯子，還沒加${TOPS[w.rq.top].name}`:'已有杯子'):'會幫你沖'):fit?'':here?'托盤放不下了':'要回咖啡機沖';
+    return `<li class="${on?'on':''}"><button type="button" class="pick" data-pick="${n.id}" aria-pressed="${on}" ${fit?'':'disabled'}><i>${on?k+1:''}</i><span><b>${n.name}</b>　<span class="dot" style="background:${DRINKS[n.order].band}"></span>${DRINKS[n.order].name}<small>${like}</small><small>約 ${Math.round(Math.hypot(n.pos[0]-pos.x,n.pos[2]-pos.z))} 公尺${cup?' · '+cup:''}</small></span></button>`+
+      (on&&DRAFT.length>1?`<span class="mv"><button type="button" data-mv="-1" data-id="${n.id}" aria-label="${n.name} 往前" ${k?'':'disabled'}>▲</button><button type="button" data-mv="1" data-id="${n.id}" aria-label="${n.name} 往後" ${k<DRAFT.length-1?'':'disabled'}>▼</button></span>`:'')+'</li>';}).join('')||'<li>現在沒有人點單</li>';
+  const m=here?st.miss.length:0;$('planGo').disabled=!DRAFT.length;$('planGo').textContent=!DRAFT.length?'先選一位客人':m?`沖 ${m} 杯，照這個順序送`:'照這個順序送';
+  $('planClear').textContent=PLAN.length?'取消安排，改回自動':'不安排，自動就好';}
+$('planList').addEventListener('click',e=>{const mv=e.target.closest('[data-mv]'),pk=e.target.closest('[data-pick]');
+  if(mv){const i=DRAFT.findIndex(x=>x.id===mv.dataset.id),j=i+ +mv.dataset.mv;if(i<0||j<0||j>=DRAFT.length)return;[DRAFT[i],DRAFT[j]]=[DRAFT[j],DRAFT[i]];}
+  else if(pk){const i=DRAFT.findIndex(x=>x.id===pk.dataset.pick),n=NPCS.find(x=>x.id===pk.dataset.pick);if(i>=0)DRAFT.splice(i,1);else if(n?.order&&planFits([...DRAFT,{id:n.id,no:n.ono}]))DRAFT.push({id:n.id,no:n.ono});}
+  else return;chime([784]);renderPlan();});
+// 確認：再核對一次訂單和空位，只補還缺的杯子
+$('planGo').addEventListener('click',()=>{unlockAudio();const st=planState(DRAFT);if(!DRAFT.length){renderPlan();return;}
+  PLAN.splice(0,PLAN.length,...DRAFT);const add=atMach()?st.miss.slice(0,cap-tray.length):[];
+  if(add.length){tray.push(...add.map(w=>({d:w.d,top:null})));trip=0;renderTray();steam(16);}
+  toast((add.length?'沖好了：'+add.map(w=>DRINKS[w.d].name).join('、')+'。':'')+'這趟的順序：'+PLAN.map(e=>nameOf(e.id)).join(' → '),3.6);
+  chime([523,659,784]);$('plan').classList.add('hidden');save();});
+$('planClear').addEventListener('click',()=>{if(PLAN.length){PLAN.length=0;toast('改回自動帶路');save();}$('plan').classList.add('hidden');});
+$('planBtn').addEventListener('click',()=>{unlockAudio();openPlan();});
 
 /* ---------- 導航：浮動箭頭、地面箭頭、標籤 ---------- */
 const navMat=new THREE.MeshStandardMaterial({color:0x6fa877,emissive:0x4f8a5a,emissiveIntensity:0.5,roughness:0.5});
@@ -1672,6 +1748,7 @@ addEventListener('keydown',e=>{
   if(mv){target=null;targetIt=null;if(e.code.startsWith('Arrow'))e.preventDefault();}
   if(e.code==='Space'){e.preventDefault();if(onGround){vy=6.6;onGround=false;}}
   if(e.code==='KeyE')interact(nearest);
+  if(e.code==='KeyR'&&!e.ctrlKey&&!e.metaKey)openPlan();
   if(e.code==='KeyJ')toggle('book');
   if(e.code==='KeyB')toggle('shop');
   if(e.code==='Escape')PANELS.filter(id=>id!=='day').forEach(id=>$(id).classList.add('hidden'));});
@@ -1717,7 +1794,7 @@ cv.addEventListener('pointercancel',e=>{if(e.pointerId===JOY.id){joyEnd();return
 $('jumpBtn').addEventListener('pointerdown',e=>{e.preventDefault();unlockAudio();if(onGround){vy=6.6;onGround=false;}});
 cv.addEventListener('wheel',e=>{e.preventDefault();dist=Math.min(24,Math.max(7,dist+e.deltaY*0.01));},{passive:false});
 
-const PANELS=['help','book','shop','tops','day','menu','reqs'];let autoSaveT=5;
+const PANELS=['help','book','shop','tops','day','menu','reqs','plan'];let autoSaveT=5;
 function toggle(id,force){const el=$(id);const open=force||el.classList.contains('hidden');
   PANELS.forEach(k=>$(k).classList.add('hidden'));if(open){el.classList.remove('hidden');if(id==='book')renderBook();if(id==='shop')renderShop();}}
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>$(b.dataset.close).classList.add('hidden')));
@@ -1772,7 +1849,8 @@ function drawMap(obj){
   ITEMS.forEach(it=>{const [u,v]=tp(it.x,it.z);mg.fillStyle=it.type==='stone'?'#4fc3bd':it.type==='leaf'?'#d9844a':it.type==='meteor'?'#f2c14e':it.type==='special'?'#ef8f7a':'#ffffff';mg.beginPath();mg.arc(u,v,4,0,7);mg.fill();});
   // 咖啡機
   const [mx,my]=tp(0,-7.7);mg.fillStyle='#4b3d30';mg.beginPath();mg.arc(mx,my,7,0,7);mg.fill();mg.fillStyle='#ffd27a';mg.beginPath();mg.arc(mx,my,3.5,0,7);mg.fill();
-  NPCS.forEach(n=>{if(!npcOut(n))return;const [u,v]=tp(n.pos[0],n.pos[2]);mg.fillStyle=n.order?'#fffaf0':'#8a8f86';mg.strokeStyle=n.order?'#c06d55':'transparent';mg.lineWidth=4;mg.beginPath();mg.arc(u,v,8,0,7);mg.fill();mg.stroke();});
+  NPCS.forEach(n=>{if(!npcOut(n))return;const [u,v]=tp(n.pos[0],n.pos[2]);mg.fillStyle=n.order?'#fffaf0':'#8a8f86';mg.strokeStyle=n.order?'#c06d55':'transparent';mg.lineWidth=4;mg.beginPath();mg.arc(u,v,8,0,7);mg.fill();mg.stroke();
+    const no=planNo(n);if(no){mg.fillStyle='#5f8466';mg.beginPath();mg.arc(u,v,13,0,7);mg.fill();mg.fillStyle='#fff';mg.font='700 19px "Noto Sans TC",sans-serif';mg.textAlign='center';mg.textBaseline='middle';mg.fillText(no,u,v+1);}});
   if(obj){const [u,v]=tp(obj.ip.x,obj.ip.z);const r=13+Math.sin(time*5)*3;mg.strokeStyle='#5f8466';mg.lineWidth=5;mg.beginPath();mg.arc(u,v,r,0,7);mg.stroke();}
   const [ux,uy]=tp(pos.x,pos.z);const fa=Math.atan2(Math.sin(facing),Math.cos(facing));
   const dxm=Math.sin(fa),dzm=Math.cos(fa);const sx=(dxm*rx+dzm*rz),sy=-(dxm*fx_+dzm*fz);const an=Math.atan2(sy,sx);
@@ -2281,7 +2359,7 @@ function step(){
     if(!npcOut(n)){if(n.g.visible){n.g.visible=false;n.bubble.visible=false;if(n.sh)n.sh.visible=false;n.bkey='x';}if(n.col)n.col.h=-10;n.order=null;continue;}
     if(!n.g.visible){n.g.visible=true;if(n.sh)n.sh.visible=true;n.bkey='x';}
     npcMove(n,dt);
-    if(!n.order&&!DAY.over&&DAY.spawned<DAY.total&&canOrder(n)&&(DAY.open||NIGHT.on)){n.cool-=dt;if(n.cool<=0){n.order=orderFor(n);DAY.spawned++;chime([880,1175]);const L=LINES[n.id];say(n,pick(NIGHT.on&&L.nightOrder?L.nightOrder:L.order),2.4);}}
+    if(!n.order&&!DAY.over&&DAY.spawned<DAY.total&&canOrder(n)&&(DAY.open||NIGHT.on)){n.cool-=dt;if(n.cool<=0){n.order=orderFor(n);DAY.spawned++;n.ono=DAY.spawned;chime([880,1175]);const L=LINES[n.id];say(n,pick(NIGHT.on&&L.nightOrder?L.nightOrder:L.order),2.4);}}
     n.joy=Math.max(0,n.joy-dt);n.blinkT-=dt;if(n.blinkT<-0.12)n.blinkT=2+Math.random()*3;
     if(n.sayT>0){n.sayT-=dt;if(n.sayT<=0){n.say='';n.keep=false;const q=n.sayQ.shift();if(q)sayKeep(n,...q);}}
     {const dN=Math.hypot(pos.x-n.pos[0],pos.z-n.pos[2]);n.chatT-=dt;
@@ -2307,19 +2385,22 @@ function step(){
   nearest=null;let best=1e9;
   for(const it of INTER){if(it.kind==='npc'&&!npcOut(it))continue;if(it.kind==='opensign'&&(DAY.open||NIGHT.on))continue;const d=Math.hypot(it.ip.x-pos.x,it.ip.z-pos.z);if(d<it.range&&Math.abs(it.ip.y-pos.y)<1.2&&d<best){best=d;nearest=it;}}
   let act='';
-  if(nearest){if(nearest.kind==='opensign')act='翻牌開店';else if(nearest.kind==='machine'){const n=Math.min(needed().length,cap-tray.length);act=n?`沖煮 ${n} 杯`:'看看咖啡機';}
+  if(nearest){if(nearest.kind==='opensign')act='翻牌開店';else if(nearest.kind==='machine'){const n=Math.min(needed().length,cap-tray.length);act=n?`沖煮 ${n} 杯`:trayStuck()?'喝掉一杯，重新沖煮':'看看咖啡機';}
     else if(nearest.kind==='tops')act='加配料';else if(nearest.kind==='snack')act=snackMax?'拿點心':'甜點櫃';
     else act=nearest.order?(tray.some(c=>c.d===nearest.order)?`把${DRINKS[nearest.order].name}交給 ${nearest.name}`:`${nearest.name} 想要${DRINKS[nearest.order].name}`):`和 ${nearest.name} 打招呼`;}
   if(act!==lastAct){lastAct=act;$('act').classList.toggle('hidden',!act);$('actTxt').textContent=act;}
 
+  if(frame%10===0){const far=!atMach(),show=canPlan()&&(!far||PLAN.length>0);$('planBtn').classList.toggle('hidden',!show);if(show)$('planTxt').textContent=PLAN.length?'調整這趟':'安排這趟';
+    if(!$('plan').classList.contains('hidden'))renderPlan();}
   // 導航
   const obj=objective();
   const objDist=obj?Math.hypot(obj.ip.x-pos.x,obj.ip.z-pos.z):0;
-  const objName=obj?(obj.kind==='opensign'?'翻牌開店':obj.kind==='machine'?'咖啡機':`${obj.name}・${DRINKS[obj.order].name}`):'';
+  const objName=obj?(obj.kind==='opensign'?'翻牌開店':obj.kind==='machine'?'咖啡機':obj.kind==='tops'?'配料台':`${obj.name}・${DRINKS[obj.order].name}`):'';
   let hint;
   if(obj&&obj.kind==='opensign')hint='';else if(DAY.over)hint=NIGHT.on?'今晚的訂單都送完了':'今天的訂單都送完了，準備打烊';else if(!obj&&reqHint())hint=reqHint();else if(!obj)hint=tray.length?'托盤上的飲料暫時沒人點，等等看':NIGHT.on?`今晚還有 ${DAY.total-DAY.spawned} 張訂單，高台上可能有流星屑`:`今天還有 ${DAY.total-DAY.spawned} 張訂單會來，四處逛逛、撿點東西吧`;
   else if(obj.kind==='machine')hint=objDist<2.2?PRESS+'沖煮飲料':`跟著綠色箭頭走到<b>咖啡機</b>（${Math.round(objDist)} 公尺）`;
-  else hint=objDist<2.2?`${PRESS}把飲料交給 ${obj.name}`:`把<b>${DRINKS[obj.order].name}</b>送給 ${obj.name}（${Math.round(objDist)} 公尺）`;
+  else if(obj.kind==='tops')hint=objDist<1.3?PRESS+'加委託要的配料':'有人指定配料，先到右邊的<b>配料台</b>';
+  else hint=objDist<2.2?`${PRESS}把飲料交給 ${obj.name}`:`${planNo(obj)?`這趟還有 ${PLAN.length} 站：`:''}把<b>${DRINKS[obj.order].name}</b>送給 ${obj.name}（${Math.round(objDist)} 公尺）`;
   if(obj&&obj.kind==='opensign')hint=objDist<2.2?PRESS+'翻牌開店':(reqHint()||`準備中：想逛就逛，準備好了到咖啡店門口<b>翻牌開店</b>（${Math.round(objDist)} 公尺）`);
   if(hint!==lastHint){lastHint=hint;$('hint').innerHTML=hint;}
   marker.visible=label.visible=!!obj;
@@ -2399,7 +2480,7 @@ function step(){
   renderer.autoClear=false;renderer.clearDepth();renderer.render(overlay,camera);renderer.autoClear=true;
   requestAnimationFrame(step);}
 document.fonts?.ready.then(()=>{NPCS.forEach(n=>n.bkey='redraw');labelTxt='';signs.forEach(s=>{s.m.material.map=textTex(...s.args);s.m.material.needsUpdate=true;});});
-window.__game={handleSpecial,onSpecial,reqCredit,renderBook,PAIR_CD,openShop,OPEN_SIGN,REQS,EVENT,STATS,genReqs,triggerEvent,checkArrivals,residents,COL,ROUTES,NEWPATHS,TREES,DECK,pos,NPCS,tray,MACH,objective,UP,DAY,INV,ITEMS,CLOCK,NIGHT,startNight,newDay,setClock,applySeason,deliver,brew,TOPS};
+window.__game={PLAN,openPlan,planState,handleSpecial,onSpecial,reqCredit,renderBook,PAIR_CD,openShop,OPEN_SIGN,REQS,EVENT,STATS,genReqs,triggerEvent,checkArrivals,residents,COL,ROUTES,NEWPATHS,TREES,DECK,pos,NPCS,tray,MACH,objective,UP,DAY,INV,ITEMS,CLOCK,NIGHT,startNight,newDay,setClock,applySeason,deliver,brew,TOPS};
 $('load').remove();
 requestAnimationFrame(step);
 }

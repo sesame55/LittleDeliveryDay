@@ -12,6 +12,7 @@
 - `index.html`：遊戲的畫面結構與主程式（一個 ES module）。Three.js r170 透過 importmap 從 cdn.jsdelivr.net 載入，沒有建置步驟。
 - `data.js`：文字與設定資料（飲料、配料、客人最愛、故事 `STORIES`、生日、台詞 `LINES`、季節與節日 `SEASONS`、天氣、收集物名稱、新居民入住與信件）。只放純資料，不依賴程式；index.html 用 `import {…} from './data.js'` 取用。改台詞、故事優先改這裡。
 - `decor.js`：小店買得到的小鎮裝飾（花圃、彩旗、露天座位、鞦韆、熱氣球；流星屑換的月亮燈、星星小路、螢火蟲、許願樹）的長相、位置與動態。名稱與價格在 index.html 的 `SHOP`（`deco(...)`，`sec` 決定分區標題），等級存在 `UP`。買了才蓋（`set`）；位置 `AT` 是**放大後的實際座標**，不用再套 `M`。靜態零件由 `bake` 依材質合併，會動的群組標 `userData.move`；材質名稱 `Glow_` 開頭晚上變亮、`Season_` 開頭隨季節換色。新增裝飾：`UP` 加 id、`SHOP` 加一行、`decor.js` 的 `AT`／`where`／`BUILD` 各加一項，並確認不擋客人路線與撿拾點。
+- `plan.js`：「安排這趟」分配杯子的規則，純計算（`reserved` 留給別人委託的杯子、`pickCup` 替一位客人挑杯子、`assign` 照順序分給整份名單）。
 - `model-config.js`：模型設定，純資料。角色（`CHARACTERS`：檔案順序、頭高、動作名稱、托盤掛點名稱、表情微調 `face`）、道具清單 `PROPS`、發光道具 `GLOW_PROPS`、物品對照（`TOP_MODELS`／`ITEM_MODELS`／`SPECIAL_MODELS`）、托盤與杯子（`TRAY`）、建築清單 `BUILDINGS`（`at`＝取代 `BLD` 哪一棟，或 `pos`；`smoke`＝煙囪位置）、咖啡店擺設 `CAFE_INSIDE`、裝飾 `DECO`、外圈地標 `LANDMARKS`。index.html 以 `import * as MC` 取用；角度一律寫「度」，程式乘 `DEG`。新增或換模型、微調位置先改這裡；各棟建築額外要做的事（切正面牆、招牌、拿掉舊木箱）留在 index.html 的 `BLD_HOOKS`。
 - `tools/check-models.mjs`：只讀不改的模型檢查（`node tools/check-models.mjs`，compress-models.bat 壓縮完也會自動跑）。對照 model-config.js 列出：缺檔、models/ 裡沒用到的檔（多半是新模型待接）、未壓縮、角色優先版本缺的動作／head 骨頭／主角托盤掛點、建築擺放點要的道具不在 `PROPS`、三角形最多的檔案。只讀 GLB 的 JSON 部分，不需解壓。
 - `style.css`：畫面樣式（按鈕、面板、小地圖、桌機與手機版面）。
@@ -64,6 +65,8 @@
 - 進行中的隨機事件也存在 `cur.evt`（`snapEvent`／`restoreEvent`：種類、要還給誰、在手上或地上的位置），重新整理後接得回來。玩家選過的音效與畫質記在 localStorage `dl-set`（`SET`、`saveSet`），和遊戲進度分開。
 - 畫質：高＝環境光遮蔽＋像素比上限 1.5＋陰影圖 4096（手機 2048）；低＝像素比上限 1.25＋陰影圖 1024、每兩格重畫一次陰影（`resize`、`shadowQuality`）。手機預設低。
 - 客人說話：平常的招呼用 `say`；重要的話（委託謝詞、收到飲料、喜好線索）用 `sayKeep`，會排隊一句一句說完，期間 `say` 不會打斷；清空用 `hush`。提示文字裡的按鍵用 `PRESS`（手機顯示「點綠色按鈕」）。
+- 安排這趟（`PLAN`、`openPlan`、`renderPlan`、`planState`）：咖啡機旁或已有安排時出現按鈕（電腦按 R），選客人與先後順序。`PLAN` 只存 `{id, no}`，`no`＝訂單編號 `n.ono`（今天第幾張），用來分辨同一位客人的新舊訂單；杯子配對每次由 `plan.js` 重算，不另外存。名單存在 `cur.plan`／`cur.ono`，換日與夜間營業清空。`objective` 先照名單走（人在店裡且委託配料還沒加時先指配料台）；`PLAN` 空的就是原本的自動帶路。送餐也用 `pickCup`：避開留給別人的杯子，只剩那杯時仍可送並提醒。
+- 托盤滿了又沒有一杯有人要時（`trayStuck`），在咖啡機互動會先喝掉一杯（`sipOne`）再沖。
 - 沒人要的飲料（`drinkLeftovers`）：送完當天（或夜間營業）最後一杯約 1.3 秒後，托盤上剩下的飲料由小泡自己喝掉（播 Happy、冒蒸氣），杯數記在 `DAY.drank`，打烊小結多一行；讀回已送完的存檔時也會喝掉。
 - 咖啡簿（`renderBook`、`BOOK`）：翻頁式，每位居民一頁，上方名字書籤（顏色在 `BOOK_COL`）點了直接翻過去。電腦版（`bookSpread`：非觸控且寬度 ≥701）攤開兩面：左面資料＋小故事、右面委託的小故事；手機一次一面（`BOOK.half`），用「上一頁／下一頁」或左右滑動翻。樣式在 style.css 的 `.booktabs`、`.bookpages`、`.booknav`。
 - 打烊小結（`showDaySummary`）：燈串獎勵只在第一次顯示時發（`DAY.closed`、`DAY.bonus`）；在選夜間營業或下一天之前，其他面板都關掉時會自動回到畫面上。
