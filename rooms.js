@@ -4,6 +4,7 @@
 // 座標是房間自己的（公尺）：x 左負右正、z 負的是後牆、鏡頭在 +z 那一側；地板高度 0。
 // 新增一間：BUILD 加一個函式，回傳 {seat, host, ...}，再到 data.js 的 VISITS 加文字、index.html 的 DOOR_AT 加門口位置。
 
+import * as Home from './home.js';   // 小泡自己的房間
 let T,H;
 const DEG=Math.PI/180,made={};
 export function init(three,helpers){T=three;H=helpers;}
@@ -167,6 +168,8 @@ function rod(parent,a,b,r0,r1,c,seg=12){const A=new T.Vector3(...a),B=new T.Vect
 
 /* ---------- 各家房間 ---------- */
 const BUILD={
+  // 小泡自己的房間（咖啡店樓上）：家具和紀念品都在 home.js
+  home(){return Home.build(T,H,{shell,door,spot,group,glowMat,rod,lamp,drawView});},
   // Mori 家：爐子、書桌、停住的大鐘、看得到燈塔的圓窗、床、放相框的矮櫃，中間是喝茶的小圓桌
   mori(){
     const R=shell({w:4.3,back:-3.8,front:3.2,h:3.3,wall:0xf1e6cf,panel:0x8fae92,floor:[0xc79a6c,0xbf9165,0xcda477,0xb98a5e],bg:0x4a4a5e});
