@@ -154,7 +154,7 @@ setTimeout(()=>{const l=document.getElementById('load');if(l)l.textContent='Thre
 import * as THREE from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import * as Parts from './movable.js';
-import {DRINKS,DK,TOPS,LIKES,STORIES,BIRTH,STORY_AT,LINES,SEASONS,WEATHER,ITEMN,HOME_NAME,ARRIVALS,SECRETS,REQ_STORY_AT,REQ_STORIES,SPECIALS,PAIR_TALK,DECO_TALK,DECO_PAIR,VISITS,LETTER} from './data.js';   // 文字與設定資料（台詞、故事、季節…）
+import {DRINKS,DK,TOPS,LIKES,STORIES,BIRTH,STORY_AT,LINES,SEASONS,WEATHER,ITEMN,HOME_NAME,ARRIVALS,SECRETS,REQ_STORY_AT,REQ_STORIES,SPECIALS,PAIR_TALK,DECO_TALK,DECO_PAIR,VISITS,LETTER,MORE,CLOSE_AT} from './data.js';   // 文字與設定資料（台詞、故事、季節…）
 import * as Decor from './decor.js';   // 小店買的小鎮裝飾：長相、位置
 import * as Rooms from './rooms.js';   // 居民家裡的房間（打烊後作客）
 import * as Plan from './plan.js';   // 「安排這趟」的規則：杯子怎麼分給客人
@@ -962,6 +962,16 @@ function likeName(n){const t=TOPS[n.like]?TOPS[n.like].name:'當季配料';retur
 // 這杯是不是客人的最愛
 function isLiked(n,cup){return cup.top===n.like&&(!n.likeDrink||cup.d===n.likeDrink);}
 function pick(a){return Array.isArray(a)?a[Math.floor(Math.random()*a.length)]:a;}
+// 居民平常的一句話（k＝greet 打招呼、idle 閒聊、dusk、order 點單、deliver 收到飲料、nightNear）：LINES 加 MORE 一起抽。
+// 打招呼和閒聊有時說季節、天氣，熟了以後（CLOSE_AT）會說比較親近的話；最近說過的六句先不重複
+function lineOf(n,k){const L=LINES[n.id],M=MORE[n.id],S=n.said||(n.said=[]);
+  if(NIGHT.on){if(k==='order'&&L.nightOrder)k='nightOrder';if(k==='deliver'&&L.nightDeliver)k='nightDeliver';}
+  const meet=k==='greet'||k==='idle'||(k==='nightNear'&&n.id==='lulu'),wx=M.wx[CLOCK.weather],r=Math.random();let a=null;
+  if(meet&&r<(wx?0.45:0.3))a=[...M.season[CLOCK.season],...(wx?[wx,wx]:[])];
+  else if(meet&&r>0.7&&n.served>=CLOSE_AT[0])a=n.served>=CLOSE_AT[1]?[...M.close,...M.best]:M.close;
+  else if(/eliver/.test(k)&&r>0.6&&n.served>=CLOSE_AT[0])a=M.sent;
+  a=a||[...(L[k]||L.idle),...(M[k]||[])];
+  const f=a.filter(t=>!S.includes(t)),t=f.length?pick(f):a.reduce((x,y)=>S.lastIndexOf(y)<S.lastIndexOf(x)?y:x);S.push(t);if(S.length>6)S.shift();return t;}
 function say(n,t,d=3.2){if(!t||n.keep)return;n.say=t;n.sayT=d;n.bkey='';}   // 平常的招呼、閒聊：正在說重要的話時不打斷
 // 重要的話（委託謝詞、收到飲料、喜好線索）：一句說完才說下一句，不會互相蓋掉
 function sayKeep(n,t,d=3.2){if(!t)return;if(n.keep){n.sayQ.push([t,d]);return;}say(n,t,d);n.keep=true;}
@@ -1356,8 +1366,8 @@ function deliver(n){
   if(handleSpecial(n))return;
   const L=LINES[n.id],planNo0=planNo(n);
   if(!n.order){
-    if(NIGHT.on&&n.id==='mori'){say(n,pick(L.nightNear));return;}
-    say(n,pick(NIGHT.on?L.nightNear:(DAY.over||envT>0.8)&&L.dusk?L.dusk:L.idle));n.joy=0.8;chime([659]);return;}
+    if(NIGHT.on&&n.id==='mori'){say(n,lineOf(n,'nightNear'));return;}
+    say(n,lineOf(n,NIGHT.on?'nightNear':(DAY.over||envT>0.8)&&L.dusk?'dusk':'idle'));n.joy=0.8;chime([659]);return;}
   const rq=n.reqC&&!n.reqC.done?n.reqC:null;
   // 挑一杯給他：先避開留給別人的（別人委託指定的、安排好要給別人的）；只剩那杯時還是可以送，會提醒一聲
   const W=wantOf(n),all=allWants(),st=planState(),mine=st.cup.get(n.id);let i=mine??-1,from='';
@@ -1380,7 +1390,7 @@ function deliver(n){
   hearts+=h;STATS.total+=h;DAY.earned+=h;$('hearts').textContent=hearts;if(!$('shop').classList.contains('hidden'))renderShop();
   n.served++;n.order=null;n.cool=7+Math.random()*8;n.joy=1.6;DAY.done++;if(!NIGHT.on)STATS.dayServed++;
   oneShot(n,'happy');oneShot(P,P.glb&&P.glb.acts.deliver?'deliver':'happy');   // v6 主角有送達動作
-  let line=liked?pick(L.liked):seasonal&&SEASONS[CLOCK.season].fav[n.id]?SEASONS[CLOCK.season].fav[n.id]:liked?pick(L.liked):ate?pick(L.snack):pick(NIGHT.on&&L.nightDeliver?L.nightDeliver:L.deliver);
+  let line=liked?pick(L.liked):seasonal&&SEASONS[CLOCK.season].fav[n.id]?SEASONS[CLOCK.season].fav[n.id]:liked?pick(L.liked):ate?pick(L.snack):lineOf(n,'deliver');
   if(!line)line=pick(L.deliver);
   if(!liked&&cup.top&&!seasonal)line=`${TOPS[cup.top].name}也不錯。`;
   sayKeep(n,line,3.4);
@@ -2585,13 +2595,13 @@ function step(){
     if(!npcOut(n)){if(n.g.visible){n.g.visible=false;n.bubble.visible=false;if(n.sh)n.sh.visible=false;n.bkey='x';}if(n.col)n.col.h=-10;n.order=null;continue;}
     if(!n.g.visible){n.g.visible=true;if(n.sh)n.sh.visible=true;n.bkey='x';}
     npcMove(n,dt);
-    if(!n.order&&!DAY.over&&DAY.spawned<DAY.total&&canOrder(n)&&(DAY.open||NIGHT.on)){n.cool-=dt;if(n.cool<=0){n.order=orderFor(n);DAY.spawned++;n.ono=DAY.spawned;chime([880,1175]);const L=LINES[n.id];say(n,pick(NIGHT.on&&L.nightOrder?L.nightOrder:L.order),2.4);}}
+    if(!n.order&&!DAY.over&&DAY.spawned<DAY.total&&canOrder(n)&&(DAY.open||NIGHT.on)){n.cool-=dt;if(n.cool<=0){n.order=orderFor(n);DAY.spawned++;n.ono=DAY.spawned;chime([880,1175]);say(n,lineOf(n,'order'),2.4);}}
     n.joy=Math.max(0,n.joy-dt);n.blinkT-=dt;if(n.blinkT<-0.12)n.blinkT=2+Math.random()*3;
     if(n.sayT>0){n.sayT-=dt;if(n.sayT<=0){n.say='';n.keep=false;const q=n.sayQ.shift();if(q)sayKeep(n,...q);}}
     {const dN=Math.hypot(pos.x-n.pos[0],pos.z-n.pos[2]);n.chatT-=dt;
      if(dN<5&&!n.say&&n.chatT<=0&&Math.abs(pos.y-n.pos[1])<1.6){const L=LINES[n.id];let t='';
-       if(!n.greeted){n.greeted=true;t=(!NIGHT.on&&CLOCK.doy===BIRTH[n.id])?L.birthday:decoNews(n)||pick(NIGHT.on?L.nightNear:L.greet);}
-       else if(!n.order)t=decoNews(n)||(Math.random()<0.35&&decoLine(n))||pick(NIGHT.on?L.nightNear:((DAY.over||envT>0.8)&&L.dusk?L.dusk:L.idle));
+       if(!n.greeted){n.greeted=true;t=(!NIGHT.on&&CLOCK.doy===BIRTH[n.id])?L.birthday:decoNews(n)||lineOf(n,NIGHT.on?'nightNear':'greet');}
+       else if(!n.order)t=decoNews(n)||(Math.random()<0.35&&decoLine(n))||lineOf(n,NIGHT.on?'nightNear':(DAY.over||envT>0.8)&&L.dusk?'dusk':'idle');
        if(t){say(n,t,t.length>14?4.4:3.2);n.chatT=9+Math.random()*6;}}}
     if(n.face)drawFace(n.face,n.joy>0?'love':'happy',(NIGHT.on&&n.id==='mori')||n.blinkT<0);
     if(n.glb){
@@ -2706,7 +2716,7 @@ function step(){
   renderer.autoClear=false;renderer.clearDepth();renderer.render(overlay,camera);renderer.autoClear=true;
   requestAnimationFrame(step);}
 document.fonts?.ready.then(()=>{NPCS.forEach(n=>n.bkey='redraw');labelTxt='';signs.forEach(s=>{s.m.material.map=textTex(...s.args);s.m.material.needsUpdate=true;});});
-window.__game={showLook,MAIL,EASEL,DCAM,mailReady,get yaw(){return yaw;},set yaw(v){yaw=v;},VISIT,V,DOORS,TALK,enterRoom,leaveRoom,lookOf,Rooms,showDaySummary,interact,get nearest(){return nearest;},renderer,camera,bubbleLines,get NEWS(){return NEWS;},buy,decoNews,decoLine,wrapText,npcChat,npcOut,PLAN,openPlan,planState,handleSpecial,onSpecial,reqCredit,renderBook,PAIR_CD,openShop,OPEN_SIGN,REQS,EVENT,STATS,genReqs,triggerEvent,checkArrivals,residents,COL,ROUTES,NEWPATHS,TREES,DECK,pos,NPCS,tray,MACH,objective,UP,DAY,INV,ITEMS,CLOCK,NIGHT,startNight,newDay,setClock,applySeason,deliver,brew,TOPS};
+window.__game={lineOf,CLOCK,showLook,MAIL,EASEL,DCAM,mailReady,get yaw(){return yaw;},set yaw(v){yaw=v;},VISIT,V,DOORS,TALK,enterRoom,leaveRoom,lookOf,Rooms,showDaySummary,interact,get nearest(){return nearest;},renderer,camera,bubbleLines,get NEWS(){return NEWS;},buy,decoNews,decoLine,wrapText,npcChat,npcOut,PLAN,openPlan,planState,handleSpecial,onSpecial,reqCredit,renderBook,PAIR_CD,openShop,OPEN_SIGN,REQS,EVENT,STATS,genReqs,triggerEvent,checkArrivals,residents,COL,ROUTES,NEWPATHS,TREES,DECK,pos,NPCS,tray,MACH,objective,UP,DAY,INV,ITEMS,CLOCK,NIGHT,startNight,newDay,setClock,applySeason,deliver,brew,TOPS};
 $('load').remove();
 requestAnimationFrame(step);
 }
