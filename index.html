@@ -1786,7 +1786,8 @@ const cv=renderer.domElement;let down=null;const pointers=new Map();let pinch=0;
 const joyEl=$('joy'),joyKnob=joyEl.querySelector('i');const JOY={id:null,x0:0,y0:0,x:0,y:0,R:56};
 const isTouch=matchMedia('(pointer:coarse)').matches||'ontouchstart' in window;
 const PRESS=isTouch?'點<b>綠色按鈕</b>':'按 <b>E</b> ';   // 提示文字：手機沒有鍵盤，改說點按鈕
-function joyIdle(){if(!isTouch)return;joyEl.style.display='block';joyEl.classList.add('idle');joyEl.style.left='96px';joyEl.style.top=(innerHeight-190)+'px';joyKnob.style.transform='';}
+// 沒在用時搖桿停在左下角。離底 212px：下面的按鈕加上三行提示最高約 147px，搖桿半徑 62px，剛好不會碰到
+function joyIdle(){if(!isTouch)return;joyEl.style.display='block';joyEl.classList.add('idle');joyEl.style.left='96px';joyEl.style.top=(innerHeight-212)+'px';joyKnob.style.transform='';}
 if(isTouch){document.body.classList.add('touch');if(mobile)dist=12.5;joyIdle();setTimeout(()=>toast('按住左下角拖曳移動，右邊拖曳轉視角',4.5),1200);addEventListener('resize',()=>{if(JOY.id===null)joyIdle();});}
 function joyStart(e){JOY.id=e.pointerId;JOY.x0=e.clientX;JOY.y0=e.clientY;JOY.x=JOY.y=0;target=null;targetIt=null;
   joyEl.classList.remove('idle');joyEl.style.display='block';joyEl.style.left=e.clientX+'px';joyEl.style.top=e.clientY+'px';joyKnob.style.transform='';}
@@ -2270,9 +2271,10 @@ const PAIR_CD={};let chatCD=8;
 function decoNews(n){if(NIGHT.on&&n.id==='mori')return '';   // Mori 晚上在睡覺
   const e=NEWS.find(e=>DAY.n-e.day<2&&UP[e.id]&&!e.told.includes(n.id)&&DECO_TALK[e.id]?.[n.id]?.new);if(!e)return '';
   e.told.push(n.id);return DECO_TALK[e.id][n.id].new;}
+// 不連續講同一句。只剩上次講過的那句時這次先跳過，同時把紀錄清掉，下次就能再講（只買一種裝飾時才不會講一次就再也不提）
 function decoLine(n){const k=NIGHT.on?['night']:DAY.over||envT>0.8?['dusk','say']:['say'];
   const L=Object.keys(DECO_TALK).filter(id=>UP[id]).flatMap(id=>k.flatMap(k=>DECO_TALK[id][n.id]?.[k]||[])).filter(t=>t!==n.lastDeco);
-  return L.length?n.lastDeco=pick(L):'';}
+  return n.lastDeco=L.length?pick(L):'';}
 function npcChat(dt){chatCD-=dt;if(chatCD>0)return;
   const out=NPCS.filter(n=>n.state==='resident'&&npcOut(n)&&!n.order&&!n.say&&Math.hypot(pos.x-n.pos[0],pos.z-n.pos[2])>3);
   for(let i=0;i<out.length;i++)for(let j=i+1;j<out.length;j++){
