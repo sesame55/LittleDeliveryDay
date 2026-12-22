@@ -149,7 +149,7 @@ body.touch #modelBtn{display:none}
   /* 手機：綠色按鈕靠左、「安排這趟」靠右，排在同一行，提示放下一行。疊成三層會往上蓋到搖桿；右邊的寬度留給「穿牆」「跳」 */
   body.touch .mid{margin:0 auto 0 0;padding-bottom:4px;display:grid;grid-template-columns:1fr max-content;align-items:center;justify-items:start;max-width:min(330px,calc(100vw - 88px))}
   body.touch .mid .act{padding:10px 16px;text-wrap:balance}
-  body.touch .mid #planBtn{grid-column:2;padding:6px 14px}
+  body.touch .mid #planBtn,body.touch .mid #visitBack{grid-column:2;padding:6px 14px}
   body.touch #hint{grid-column:1/-1;font-size:13px;max-width:58vw;text-align:left}
   .brand b{white-space:nowrap}}
 body.touch #jumpBtn{display:inline-flex}
