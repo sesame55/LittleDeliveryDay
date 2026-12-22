@@ -98,6 +98,15 @@ kbd{display:inline-block;min-width:26px;padding:2px 7px;border:1px solid var(--l
 #edge svg{width:22px;height:22px;flex:none}
 #toast{position:fixed;left:50%;top:84px;transform:translate(-50%,-8px);background:var(--ink);color:#fff;padding:9px 18px;border-radius:999px;font-size:15px;opacity:0;transition:.25s;z-index:7;pointer-events:none;max-width:calc(100vw - 32px);text-align:center}
 #toast.on{opacity:1;transform:translate(-50%,0)}
+/* 第一天的教學小卡：左上角，做到了會打勾；要用到的按鈕會閃一圈 */
+#tip{position:fixed;left:max(2vw,12px);top:88px;width:min(300px,calc(100vw - 24px));background:var(--paper);border-left:6px solid var(--sage);border-radius:14px;padding:12px 36px 10px 16px;box-shadow:0 8px 26px rgba(40,50,40,.2);z-index:5;transition:top .2s;animation:tipIn .3s ease-out}
+#tip b{display:block;font-size:16px;color:var(--sage)}#tip p{margin:2px 0 4px;font-size:15px;line-height:1.55;white-space:pre-line;text-wrap:pretty}
+#tip .x{position:absolute;top:2px;right:2px;width:36px;height:36px;border:0;background:none;font-size:20px;color:var(--ink)}
+#tipOff{border:0;background:none;padding:4px 0;font:inherit;font-size:13px;color:var(--ink);opacity:.6;text-decoration:underline}
+#tip.ok b::before{content:"✓ "}#tip.ok{border-left-color:#e7b45a}#tip.ok #tipOff{visibility:hidden}.inroom #tip{display:none}
+.tipglow{animation:tipGlow 1.1s ease-in-out infinite alternate}
+@keyframes tipIn{from{transform:translateX(-16px);opacity:0}to{transform:none;opacity:1}}
+@keyframes tipGlow{from{box-shadow:0 0 0 0 rgba(231,180,90,.9)}to{box-shadow:0 0 0 7px rgba(231,180,90,.45)}}
 @media(max-width:700px){.side{width:auto}.side.l{display:none}.panel{top:84px}.brand span{display:none}#map{width:110px;height:110px}.bottom{flex-wrap:wrap}}
 .act.sub2{background:var(--paper);color:var(--ink);font-size:14px;min-height:44px;padding:6px 18px 6px 10px}.act.sub2 kbd{border-color:var(--line)}body.touch .act.sub2{padding-left:18px}
 .act:disabled{background:#c9c3b4;cursor:default;box-shadow:none}
@@ -159,7 +168,8 @@ body.touch #modelBtn{display:none}
   body.touch #hint{grid-column:1/-1;font-size:13px;max-width:58vw;text-align:left}
   .brand b{white-space:nowrap}}
 body.touch #jumpBtn{display:inline-flex}
-@media(prefers-reduced-motion:reduce){.act,#toast{transition:none}}
+@media(max-width:700px){#tip{left:10px;top:134px;width:calc(100vw - 122px);max-width:270px;padding:10px 32px 8px 13px}#tip p{font-size:14px}}
+@media(prefers-reduced-motion:reduce){.act,#toast{transition:none}#tip,.tipglow{animation:none}.tipglow{outline:3px solid #e7b45a}}
 /* 電腦版：咖啡簿、小店、委託、配料台、說明等視窗放大（手機版不變） */
 @media(min-width:701px){
   /* 放在畫面中間，上方讓出提示訊息的位置；高度盡量用滿，內容多的視窗加寬分欄，少出現捲軸 */
