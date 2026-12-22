@@ -2689,10 +2689,11 @@ function lightStep(dt){LAMPS.tick(dt,time);faroStep(dt);
 /* Faro：不是客人，不點單；在觀景台等 → 跟著小泡走 → 待在噴泉邊 */
 FARO=makeNPC({id:'faro',name:'Faro',pos:[0,0,0],look:[0,1],first:1e9,cfg:{ghost:{col:0xf3ead8,extra:(b,h)=>{const c=Light.hat(THREE,{rbox,cyl,sph,mesh,mat},0.52);h.add(c);const w=Light.beard(THREE,{sph});w.position.set(0,-0.12,0.6);h.add(w);}}}});
 Object.assign(FARO,{kind:'faro',range:2.0,say:'',sayT:0,keep:false,sayQ:[],trail:[],top:new THREE.Vector3(),said:[],here:false,run:()=>faroTalk()});Object.defineProperties(FARO,{act:{get(){return LGT.s===4?'和 Faro 打招呼':'和 Faro 聊聊';}},on:{get(){return FARO.here;}}});rigFor(FARO,FARO.cfg);INTER.push(FARO);
+{const i=COL.indexOf(FARO.col);if(i>=0)COL.splice(i,1);FARO.col=null;}   // 不用碰撞箱：靠近時由 faroStep 輕輕推開
 function faroTalk(){if(LGT.s===4){scnStart(LIGHT.faro.map(t=>['faro',t]),[],()=>{LGT.s=5;FARO.trail=[];toast(LIGHT.lead,4);renderReqs();});return;}
   const L=LGT.s===5?LIGHT.follow:LGT.s===6&&DAY.n>LGT.d&&!FARO.met?(FARO.met=true,LIGHT.hello):LIGHT.idle,f=L.filter(t=>!FARO.said.includes(t));hush(FARO);say(FARO,pick(f.length?f:L),4);FARO.said=[...FARO.said,FARO.say].slice(-4);FARO.joy=0.8;}
 // 換日、開始夜間營業、讀檔後：Faro 和雲橋今天在不在、在哪裡
-function faroSync(){if(!FARO)return;if(LGT.s===5&&!SCN.on)LGT.s=4;const on=faroDay(),n=FARO;LAMPS.bridge(on,LGT.s===6||saveReady===false);n.here=on;n.met=false;n.trail=[];hush(n);n.bkey='x';n.g.visible=n.sh.visible=on;n.bubble.visible=false;if(!on){n.col.h=-10;return;}
+function faroSync(){if(!FARO)return;if(LGT.s===5&&!SCN.on)LGT.s=4;const on=faroDay(),n=FARO;LAMPS.bridge(on,LGT.s===6||saveReady===false);n.here=on;n.met=false;n.trail=[];hush(n);n.bkey='x';n.g.visible=n.sh.visible=on;n.bubble.visible=false;if(!on)return;
   const [x,z]=LGT.s===6?M(2.3,10.3):deckAt(1.2,0);n.pos[0]=x;n.pos[2]=z;n.pos[1]=0;n.g.rotation.y=LGT.s===6?Math.atan2(0-x,7-z):deckRy+Math.PI;n.home=[...n.pos];npcSync(n);if(!n.glb&&!n.asked)faroModel();}
 async function faroModel(){const n=FARO;n.asked=true;   // Faro 來的時候才下載模型；讀不到就用程式畫的
   for(const f of MC.FARO.files)try{const q=await fetch(`models/${f}.glb`,{cache:'no-cache'});if(!q.ok)continue;const ld=await gltfLoader(),gl=await new Promise(async(a,b)=>ld.parse(await q.arrayBuffer(),'',a,b));fixVertexColors(gl.scene);const hatG=Light.dressFaro(THREE,{rbox,cyl,sph,mesh,mat},gl.scene);
@@ -2706,7 +2707,7 @@ function faroStep(dt){const n=FARO;if(!n.here)return;const pd=Math.hypot(pos.x-n
   if(face===null&&pd<6)face=Math.atan2(pos.x-n.pos[0],pos.z-n.pos[2]);
   if(face!==null){let da=face-n.g.rotation.y;da=Math.atan2(Math.sin(da),Math.cos(da));n.g.rotation.y+=da*Math.min(1,dt*(n.walking?6:3));}
   if(LGT.s!==5&&!SCN.on&&pd<PLAYER_GAP&&pd>0.01&&!phasing){pos.x=n.pos[0]+(pos.x-n.pos[0])/pd*PLAYER_GAP;pos.z=n.pos[2]+(pos.z-n.pos[2])/pd*PLAYER_GAP;}
-  npcSync(n);n.col.h=-10;n.top.set(n.pos[0],n.pos[1]+4.6,n.pos[2]);
+  npcSync(n);n.top.set(n.pos[0],n.pos[1]+4.6,n.pos[2]);
   n.joy=Math.max(0,n.joy-dt);n.blinkT-=dt;if(n.blinkT<-0.12)n.blinkT=2+Math.random()*3;if(n.sayT>0&&(n.sayT-=dt)<=0)n.say='';
   if(n.face)drawFace(n.face,n.joy>0?'love':'happy',n.blinkT<0);
   if(n.glb){if(pd<4.5&&!n.near){n.near=true;if(!n.glb.lock)oneShot(n,'wave');}else if(pd>6)n.near=false;if(!n.glb.lock)playClip(n,n.walking&&n.glb.acts.walk?'walk':'idle');n.glb.mixer.update(dt);}
