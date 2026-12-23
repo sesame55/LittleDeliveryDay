@@ -2990,13 +2990,13 @@ function ovenDo(k){const I=VISIT.room,n=RYE,S=OVS,v=V.oven,D=I.dough,b=I.bread,w
   if(k==='roll'){ovenRoll(I);return;}
   if(k==='in'){S.hold='';S.to=ovenV(-0.1,1.45,Z-1.0);I.fire.goal=1;ovenTL([0.8,()=>{b.board.visible=false;S.to=ovenV(0,1.12,Z-2.9);}],[1.6,()=>{chime([523,659]);}],[4,()=>{I.fire.goal=0.35;}]);wait(2.4);return;}
   if(k==='sit'){S.sit=true;wait(1.5);return;}
-  if(k==='smell'){S.warm=true;S.cam=OVEN_CAM.back;b.goal=0.75;b.sGoal=1.35;I.fire.goal=0.7;toast(OVEN.smell,3);wait(4);return;}
-  if(k==='ready'){I.fire.goal=1;b.goal=1;b.sGoal=1.7;const y=0.98;ovenTL([1.3,()=>{b.board.visible=true;S.to=ovenV(0,1.5,Z-0.9);ovenPuff(0,1.6,Z-1.0);chime([523,659,784,1047]);toast(OVEN.done,3);}],[2.6,()=>{S.to=ovenV(4.85,y,0.6);S.cam=OVEN_CAM.bench;I.fire.goal=0.3;}],[3.8,()=>ovenPuff(4.85,y+0.2,0.6)]);wait(4.6);return;}
+  if(k==='smell'){S.warm=true;S.cam=OVEN_CAM.back;b.goal=0.75;b.sGoal=1.2;I.fire.goal=0.7;toast(OVEN.smell,3);wait(4);return;}
+  if(k==='ready'){I.fire.goal=1;b.goal=1;b.sGoal=1.38;const y=0.9;ovenTL([1.3,()=>{b.board.visible=true;S.to=ovenV(0,1.5,Z-0.9);ovenPuff(0,1.6,Z-1.0);chime([523,659,784,1047]);toast(OVEN.done,3);}],[2.6,()=>{S.to=ovenV(4.55,y,0.6);S.cam=OVEN_CAM.bench;I.fire.goal=0.3;}],[3.8,()=>ovenPuff(4.55,y+0.2,0.6)]);wait(4.6);return;}
   if(k==='joy'){v.s=2;v.d=v.bake=DAY.n;if(!HS.gifts.includes('oven'))HS.gifts.push('oven');V.home.seen=V.home.seen.filter(x=>x!=='gifts');happy(n);oneShot(P,'happy');rewardHearts(OVEN.reward);chime([523,659,784,1047,1319]);toast(`烤好了第一個可頌 +${OVEN.reward} ♥`,3.6);renderReqs();save();wait(2);return;}
   if(k==='pack'){S.hold='pack';ovenTL([1.1,()=>{b.g.visible=false;S.hold='';S.to=null;}]);toast(OVEN.packed,3.6);wait(1.4);return;}
   if(k==='gift'){ovenPuff(pos.x-0.6,0.9,pos.z);toast(OVEN.gift,4);wait(1);return;}
   if(k==='both'){happy(n);if(S.pip)happy(S.pip);rewardHearts(OVEN.reward2);chime([523,659,784,988]);toast(`${OVEN.met} +${OVEN.reward2} ♥`,4);wait(1.8);return;}
-  if(k==='quick'){D.set('none');ovenBread(I);b.board.visible=false;S.to=ovenV(-3.2,2.1,1.6);S.cam=OVEN_CAM.quick;S.warm=true;I.fire.goal=1;ovenTL([0.8,()=>{S.to=ovenV(-0.1,1.5,Z-0.9);}],[2,()=>{S.to=ovenV(0,1.12,Z-2.9);b.goal=1;b.sGoal=1.6;}]);wait(3.6);return;}
+  if(k==='quick'){D.set('none');ovenBread(I);b.board.visible=false;S.to=ovenV(-3.2,2.1,1.6);S.cam=OVEN_CAM.quick;S.warm=true;I.fire.goal=1;ovenTL([0.8,()=>{S.to=ovenV(-0.1,1.5,Z-0.9);}],[2,()=>{S.to=ovenV(0,1.12,Z-2.9);b.goal=1;b.sGoal=1.35;}]);wait(3.6);return;}
   if(k==='mine'){S.to=ovenV(-0.1,1.5,Z-0.8);ovenPuff(0,1.6,Z-1.0);chime([523,659,784]);ovenTL([1,()=>{S.to=ovenV(-3.4,1.7,2.6);}],[1.8,()=>{S.cam=OVEN_CAM.table;S.warm=false;I.fire.goal=0;S.hold='bread';}],[3.4,()=>{ovenPuff(b.g.position.x,b.g.position.y,b.g.position.z);b.g.visible=false;S.hold='';S.to=null;oneShot(P,'happy');v.bake=DAY.n;rewardHearts(OVEN.again2);toast(`${OVEN.bakeT} +${OVEN.again2} ♥`,3.4);save();}]);wait(4.6);return;}
   scnNext();}
 function ovenCup(){return landCup(V.oven,OVS.stage==='free',OVEN.like);}   // 請 Rye 喝一杯：最想喝熱可可
