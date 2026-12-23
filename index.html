@@ -1007,7 +1007,7 @@ function drawBubble(n){
 const PLAN=[];
 // 「自動走」：on＝小泡正在自己走、goal＝現在要去的地方（客人、配料台、咖啡機）、path＝要依序走過的點、t＝多久後重新找一次路、wait＝停下來聽客人說話幾秒、
 // tops＝這趟問過配料了、tries＝同一站試了幾次、st／sx／sz／slow＝有沒有卡住、told＝說明過怎麼接手了
-const AUTO={on:false,goal:null,path:[],t:0,wait:0,tops:false,tries:0,st:0,sx:0,sz:0,slow:0,told:false};
+const AUTO={on:false,goal:null,path:[],t:0,wait:0,tops:false,snack:false,tries:0,st:0,sx:0,sz:0,slow:0,told:false};   // tops、snack＝這趟已經去過配料台、甜點櫃了
 function planNo(n){return n.order?PLAN.findIndex(e=>e.id===n.id)+1:0;}
 
 const P={g:new THREE.Group(),tray:new THREE.Group(),sh:blob(1.6),blinkT:2};scene.add(P.g);
@@ -1437,7 +1437,7 @@ const TOPST={kind:'tops',name:_t('配料台'),ip:new THREE.Vector3(2.7,0.15,-6.3
 const CASE_G=new THREE.Group();CASE_G.userData.noPick=true;cafe.add(CASE_G);
 function showCase(){const K=snackKinds();CASE_G.clear();CASE_G.position.set(-2.6,CI.pastry.visible?1.91:2.01,-7.55);
   K.forEach((k,i)=>{const g=snackMesh(k);g.position.x=(i-(K.length-1)/2)*0.265;g.rotation.y=k==='croissant'?0.3:0;g.scale.multiplyScalar(k==='croissant'?0.7:0.85);g.traverse(o=>{o.userData.noPick=true;});CASE_G.add(g);});}
-const SNACK={kind:'snack',name:_t('甜點櫃'),ip:new THREE.Vector3(-2.6,0.15,-6.35),range:1.3,loc:new THREE.Vector3(-2.6,0,-7.6)};
+const SNACK={kind:'snack',name:_t('甜點櫃'),ip:new THREE.Vector3(-2.6,0.15,-6.35),range:1.3,loc:new THREE.Vector3(-2.6,0,-7.6),top:new THREE.Vector3(-2.6,3.3,-7.7)};
 // 配料台上的三個罐子
 Object.values(TOPS).forEach((t,i)=>{const x=2.45+i*0.25;cyl(0.09,0.09,0.2,new THREE.MeshStandardMaterial({color:0xe6eee8,roughness:0.1,transparent:true,opacity:0.6}),x,1.65,-7.7,CI.tops,12);sph(0.07,new THREE.Color(t.col).getHex(),x,1.72,-7.7,CI.tops,8);});
 sign([_t('配料')],192,80,'#f4ecdc','#5b4a3a',46,0.5,0.21,2.7,1.48,-7.36,0,cafe);   // 貼在配料台模型的抽屜前面
@@ -1492,7 +1492,7 @@ function brew(){
   if(PLAN.length){const first=planState().miss.map(w=>w.d);first.forEach(d=>{const i=need.indexOf(d);if(i>=0)need.splice(i,1);});need.unshift(...first);}
   if(!need.length){toast(tray.length?_t('托盤上的飲料已經夠送了'):DAY.over?_t('今天的訂單都送完了'):_t('現在沒有人點單，四處逛逛吧'));return;}
   const room=cap-tray.length;if(!room){toast(_t('托盤滿了，先送一些出去'));return;}
-  const add=need.slice(0,room);tray.push(...add.map(d=>({d,top:null})));trip=0;renderTray();
+  const add=need.slice(0,room);tray.push(...add.map(d=>({d,top:null})));trip=0;AUTO.tops=AUTO.snack=false;renderTray();
   toast(_t('沖好了：')+add.map(d=>DRINKS[d].name).join(_t('、')));
   if(NPCS.some(n=>n.hintHeard||n.likeKnown))toast(_t('想加配料，可以去右邊的配料台'));
   chime([523,659,784]);steam(16);}
@@ -1512,16 +1512,19 @@ const snackEater=n=>({id:n.id,love:SNACK_LOVE[n.id],ate:n.ate}),snackKnown=n=>n.
 function snackGuests(){const at=n=>{const i=PLAN.findIndex(e=>e.id===n.id);return i>=0?i:n.order?50:99;};
   return NPCS.filter(canOrder).sort((a,b)=>at(a)-at(b)).map(snackEater);}
 const snackNames=L=>[...new Set(L)].map(k=>{const c=L.filter(x=>x===k).length;return SNACKS[k].name+(c>1?' ×'+c:'');}).join(_t('、'));
+// 還沒拿滿的部分，小泡照客人的喜好搭配著補滿
+function fillSnack(){const add=Snack.mix(snackKinds(),snacks,snackMax-snacks.length,snackGuests());if(add.length){snacks.push(...add);renderTray();save();}return add;}
 function takeSnack(){if(!snackMax){toast(_t('在小店買「點心櫃」就能拿點心'));return;}if(snacks.length>=snackMax){openSnacks();return;}
-  const add=Snack.mix(snackKinds(),snacks,snackMax-snacks.length,snackGuests());snacks.push(...add);renderTray();save();
+  const add=fillSnack();
   toast(_t`拿了${snackNames(add)}（${snacks.length}/${snackMax}）`);chime([659,880]);
   if(!SET.snackTip){saveSet('snackTip',1);toast(_t('想換口味的話，在甜點櫃再按一次'),3.4);}}
 function openSnacks(){renderSnacks();toggle('snacks',true);}
 function renderSnacks(){const K=snackKinds(),nx=Object.values(SNACKS).find(s=>s.lv>UP.snack);
   $('snackList').innerHTML=K.map(k=>{const c=snacks.filter(x=>x===k).length,who=NPCS.filter(n=>n.state==='resident'&&snackKnown(n)&&SNACK_LOVE[n.id]===k).map(n=>n.name).join(_t('、'));
     return `<div class="snrow">${Snack.icon(k)}<span><b>${SNACKS[k].name}</b>${who?_t`<small>${who} 最愛</small>`:''}</span><button type="button" data-sn="${k}" data-d="-1" aria-label="${_t`少拿一個${SNACKS[k].name}`}" ${c?'':'disabled'}>−</button><i>${c}</i><button type="button" data-sn="${k}" data-d="1" aria-label="${_t`多拿一個${SNACKS[k].name}`}" ${c<snackMax?'':'disabled'}>＋</button></div>`;}).join('');
-  $('snackGo').textContent=_t`拿好了（${snacks.length}/${snackMax}）`;
+  snackGoText();
   $('snackNext').textContent=nx?_t`把點心櫃再升一級，就有${nx.name}。`:'';}
+function snackGoText(){$('snackGo').textContent=AUTO.on?_t`出發（${snacks.length}/${snackMax}）`:_t`拿好了（${snacks.length}/${snackMax}）`;}
 // ＋：拿滿時，從手上最多的那一種換一個過來
 function pickSnack(k,d){if(!SNACKS[k]||SNACKS[k].lv>UP.snack)return;
   if(d<0){const i=snacks.lastIndexOf(k);if(i<0)return;snacks.splice(i,1);}
@@ -1985,26 +1988,27 @@ $('planGo').addEventListener('click',()=>{unlockAudio();const st=planState(DRAFT
   PLAN.splice(0,PLAN.length,...DRAFT);const add=atMach()?st.miss.slice(0,cap-tray.length):[];
   if(add.length){tray.push(...add.map(w=>({d:w.d,top:null})));trip=0;renderTray();steam(16);}
   toast((add.length?_t('沖好了：')+add.map(w=>DRINKS[w.d].name).join(_t('、'))+_t('。'):'')+_t('這趟的順序：')+PLAN.map(e=>nameOf(e.id)).join(' → '),3.6);
-  chime([523,659,784]);$('plan').classList.add('hidden');if(SET.auto)autoStart();else autoStop();save();});
+  chime([523,659,784]);$('plan').classList.add('hidden');AUTO.tops=AUTO.snack=false;if(SET.auto)autoStart();else autoStop();save();});
 $('planClear').addEventListener('click',()=>{if(PLAN.length){PLAN.length=0;autoStop();toast(_t('改回跟著箭頭走'));save();}$('plan').classList.add('hidden');});
 $('planBtn').addEventListener('click',()=>{unlockAudio();openPlan();});
 
 /* ---------- 自動走：排好順序以後，小泡照名單自己走過去送（第二天起；怎麼找路在 walk.js） ----------
-   一趟：在店裡先看要不要加配料（知道最愛、或委託指定的才問）→ 一站一站送 → 送完走回咖啡機，有人點單就打開「安排這趟」。
+   一趟：在店裡先看要不要加配料（知道最愛、或委託指定的才問）→ 有點心櫃就到甜點櫃選點心 → 一站一站送 → 送完走回咖啡機，有人點單就打開「安排這趟」。
    只省走路，其他都還是玩家決定：動一下搖桿、方向鍵或點地面就換玩家走，按「自動走」再接著走。面板打開、有人在說故事時會停下來等。不存檔，重新整理後按一下就能繼續。 */
 function autoOk(){return DAY.n>1;}
-function autoStart(){if(!autoOk()||!PLAN.length||DAY.over||VISIT.id)return;target=null;targetIt=null;autoMap.clear();Object.assign(AUTO,{on:true,goal:null,path:[],t:0,wait:0.3,tops:false,tries:0,st:0,slow:0,sx:pos.x,sz:pos.z});autoShow();}
+// 去過配料台、甜點櫃的紀錄這裡不動：同一趟停下來再接著走時不會重複去；重新安排（planGo）或重新沖（brew）才歸零
+function autoStart(){if(!autoOk()||!PLAN.length||DAY.over||VISIT.id)return;target=null;targetIt=null;autoMap.clear();Object.assign(AUTO,{on:true,goal:null,path:[],t:0,wait:0.3,tries:0,st:0,slow:0,sx:pos.x,sz:pos.z});autoShow();}
 function autoStop(msg){if(!AUTO.on)return;Object.assign(AUTO,{on:false,goal:null,path:[]});if(msg)toast(msg,3);autoShow();}
 // 玩家自己動了：交給玩家走
 function autoYield(){if(!AUTO.on)return;const more=PLAN.length>0&&!AUTO.told;if(more)AUTO.told=true;autoStop(more?_t('換你走。想讓小泡接著送，按「自動走」'):'');}
 function autoToggle(){if(AUTO.on)autoYield();else if(PLAN.length)autoStart();else if(autoOk()&&canPlan()&&!VISIT.id)openPlan();}
 function autoShow(){const on=AUTO.on||autoOk()&&PLAN.length>0&&canPlan()&&!VISIT.id&&!SCN.on;$('autoBtn').classList.toggle('hidden',!on);$('autoBtn').classList.toggle('on',AUTO.on);if(on)$('autoTxt').textContent=AUTO.on?_t('停下來'):_t('自動走');
-  $('topsGo').classList.toggle('hidden',!AUTO.on);}
+  $('topsGo').classList.toggle('hidden',!AUTO.on);snackGoText();}
 // 這位客人的杯子要不要先去配料台：委託指定的，或已經知道他最愛什麼、還沒加
 function autoTop(w,st){const c=tray[st.cup.get(w.id)],n=npcOf(w.id);if(!c)return false;return w.rq?c.top!==w.rq.top:n.likeKnown&&!c.top&&(!n.likeDrink||n.likeDrink===c.d);}
 function autoGoal(){if(!DAY.open&&!NIGHT.on||DAY.over||VISIT.id||LGT.eve)return null;
   if(PLAN.length){const st=planState();if(!AUTO.tops&&inCafe(pos)&&st.list.some(w=>autoTop(w,st)))return TOPST;
-    const w=st.list.find(w=>st.cup.has(w.id));if(w)return npcOf(w.id);}
+    const w=st.list.find(w=>st.cup.has(w.id));if(w)return snackMax&&!AUTO.snack&&inCafe(pos)?SNACK:npcOf(w.id);}
   return MACH;}   // 名單上有人的杯子不見了就回去補沖；都送完了也回咖啡機
 // 這一格多難走：房子、樹、桌子過不去；貼著牆和高台邊緣、站著別人的地方盡量避開。
 // 不會動的部分（autoGround）算過就記在 autoMap，不用每次重算；每次出發、或買了新裝飾（COL 變多）時清掉
@@ -2038,9 +2042,10 @@ function autoMove(dt){
 function autoArrive(g,npc){AUTO.goal=null;AUTO.path=[];
   if(!npc&&g===MACH&&!PLAN.length){autoStop();if(canPlan())openPlan();else toast(_t('回到咖啡機了。有人點單，再安排下一趟'),3);return;}
   if(g===TOPST){AUTO.tops=true;AUTO.wait=0.2;openTops();return;}
+  if(g===SNACK){AUTO.snack=true;AUTO.wait=0.2;if(fillSnack().length)chime([659,880]);openSnacks();return;}   // 先照名單配好，要不要換口味玩家決定
   if(++AUTO.tries>4){autoStop(_t('換你看看這一站'));return;}   // 同一站試了好幾次都沒送成
   if(npc){const no=DAY.done;deliver(g);AUTO.wait=2.2;if(DAY.done>no)AUTO.tries=0;}
-  else{brew();AUTO.tops=false;AUTO.wait=0.9;}}
+  else{brew();AUTO.wait=0.9;}}
 // 地面箭頭跟著要走的路排（d＝離小泡多遠）
 function autoAt(d){let x=pos.x,z=pos.z;for(const [a,b] of AUTO.path){const l=Math.hypot(a-x,b-z);if(l>0&&d<=l)return [x+(a-x)*d/l,z+(b-z)*d/l,Math.atan2(a-x,b-z)];d-=l;x=a;z=b;}return null;}
 $('autoBtn').addEventListener('click',()=>{unlockAudio();autoToggle();});
@@ -3730,10 +3735,11 @@ function step(){
   let hint;
   if(SCN.on||obj&&obj.kind==='opensign')hint='';else if(VISIT.id==='deck')hint=_t`走到<b>${obj.name}</b>（${Math.round(objDist)} 公尺），大家在等你`;else if(VISIT.id)hint=objDist<2.2?_t`${PRESS}敲門進去`:_t`走到 <b>${obj.name}</b>門口（${Math.round(objDist)} 公尺）`;else if(DAY.over)hint=NIGHT.on?_t('今晚的訂單都送完了'):_t('今天的訂單都送完了，準備打烊');else if((!obj||lead)&&reqHint())hint=reqHint();else if(lead)hint=_t`去找 <b>${obj.name}</b>（${Math.round(objDist)} 公尺）`;else if(!obj)hint=tray.length?_t('托盤上的飲料暫時沒人點，等等看'):NIGHT.on?_t`今晚還有 ${DAY.total-DAY.spawned} 張訂單，高台上可能有流星屑`:_t`今天還有 ${DAY.total-DAY.spawned} 張訂單會來，四處逛逛、撿點東西吧`;
   else if(obj.kind==='machine')hint=objDist<2.2?PRESS+_t('沖煮飲料'):_t`跟著綠色箭頭走到<b>咖啡機</b>（${Math.round(objDist)} 公尺）`;
+  else if(obj.kind==='snack')hint='';   // 只有自動走會去，文字在下面
   else if(obj.kind==='tops')hint=objDist<1.3?PRESS+_t('加委託要的配料'):_t('有人指定配料，先到右邊的<b>配料台</b>');
   else hint=objDist<obj.range?_t`${PRESS}把飲料交給 ${obj.name}`:_t`${planNo(obj)?_t`這趟還有 ${PLAN.length} 站：`:''}把<b>${DRINKS[obj.order].name}</b>送給 ${obj.name}（${Math.round(objDist)} 公尺）`;
   if(obj&&obj.kind==='opensign')hint=objDist<2.2?PRESS+_t('翻牌開店'):(reqHint()||_t`準備中：想逛就逛，準備好了到咖啡店門口<b>翻牌開店</b>（${Math.round(objDist)} 公尺）`);
-  if(AUTO.on&&obj&&!DAY.over)hint=obj.kind==='tops'?_t('自動走：先去<b>配料台</b>'):obj.kind==='machine'?_t`自動走：回<b>咖啡機</b>${PLAN.length?_t('補沖一杯'):''}`:obj.order?_t`自動走：<b>${DRINKS[obj.order].name}</b>給 ${obj.name}（剩 ${PLAN.length} 站）`:hint;
+  if(AUTO.on&&obj&&!DAY.over)hint=obj.kind==='tops'?_t('自動走：先去<b>配料台</b>'):obj.kind==='snack'?_t('自動走：去<b>甜點櫃</b>選點心'):obj.kind==='machine'?_t`自動走：回<b>咖啡機</b>${PLAN.length?_t('補沖一杯'):''}`:obj.order?_t`自動走：<b>${DRINKS[obj.order].name}</b>給 ${obj.name}（剩 ${PLAN.length} 站）`:hint;
   if(SCN.on)hint=SCN.mode==='press'?LIGHT.pressHint:SCN.lock>0?'……':_t`${PRESS}聽下一句`;
   if(hint!==lastHint){lastHint=hint;$('hint').innerHTML=hint;}
   marker.visible=label.visible=!!obj;
