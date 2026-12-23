@@ -8,6 +8,7 @@ import * as Home from './home.js';   // 小泡自己的房間
 import {flash} from './lighthouse.js';   // 燈塔閃光的節奏（小鎮和每扇窗都一樣）
 let T,H;
 const DEG=Math.PI/180,made={};
+export const PS=0.72;   // 屋裡（和燈塔島上）的人物縮成幾倍：角色直徑約 2.2 公尺，照原本大小兩個人就把房間塞滿了
 export function init(three,helpers){T=three;H=helpers;}
 // 取得某位居民的房間，第一次進門才蓋
 export function get(id){return made[id]||(made[id]=BUILD[id]());}
@@ -375,14 +376,14 @@ const BUILD={
      R.box(3.6,0.75,0.5,0.7);spot(R,'chart',g,[2.62,1.3],0.95,2.35);}
 
     // 揉麵桌：Pip 沒客人時在這裡揉麵。有模型就用鎮上那組，沒有就用木桌
-    const host={x:-1.3,z:-0.4,ry:62*DEG,y:0,top:3.25},f=[Math.sin(host.ry),Math.cos(host.ry)],ahead=d=>[host.x+f[0]*d,host.z+f[1]*d];
+    const host={x:-1.3,z:-0.4,ry:62*DEG,y:0,top:3.25},f=[Math.sin(host.ry),Math.cos(host.ry)],ahead=d=>[host.x+f[0]*d*PS,host.z+f[1]*d*PS];   // 揉麵桌跟著人一起縮小，手才搆得到麵糰
     {const [bx,bz]=ahead(1.0),b=H.prop('prop_pip_kneadingbench_v6');let top=0.675;
-     if(b){b.position.set(bx,0,bz);b.rotation.y=host.ry;b.traverse(o=>{if(o.isMesh)o.castShadow=true;});S.add(b);}
-     else{const g=group(S,bx,0,bz,host.ry);rbox(1.3,0.1,0.66,wood,0,0.575,0,g,0.03);[[-0.52,-0.24],[0.52,-0.24],[-0.52,0.24],[0.52,0.24]].forEach(([x,z])=>rbox(0.09,0.58,0.09,woodD,x,0,z,g,0.02));}
-     const [dx,dz]=ahead(0.92);let d=H.prop('prop_pip_dough_v6');if(!d){d=new T.Group();sph(0.24,0xfbf0da,0,0.09,0,d,18).scale.set(1,0.6,1);}d.position.set(dx,top,dz);d.rotation.y=host.ry+0.4;S.add(d);
+     if(b){b.position.set(bx,0,bz);b.rotation.y=host.ry;b.scale.multiplyScalar(PS);b.traverse(o=>{if(o.isMesh)o.castShadow=true;});S.add(b);top*=PS;}
+     else{const g=group(S,bx,0,bz,host.ry);g.scale.setScalar(PS);top*=PS;rbox(1.3,0.1,0.66,wood,0,0.575,0,g,0.03);[[-0.52,-0.24],[0.52,-0.24],[-0.52,0.24],[0.52,0.24]].forEach(([x,z])=>rbox(0.09,0.58,0.09,woodD,x,0,z,g,0.02));}
+     const [dx,dz]=ahead(0.92);let d=H.prop('prop_pip_dough_v6');if(!d){d=new T.Group();sph(0.24,0xfbf0da,0,0.09,0,d,18).scale.set(1,0.6,1);}{const g=group(S,dx,top,dz);g.scale.setScalar(PS);d.position.set(0,0,0);d.rotation.y=host.ry+0.4;g.add(d);}
      const w=H.prop('prop_pip_flourbowl_v6');if(w){   // 麵粉碗放遠的那一側，才不會擋住麵糰
-     w.position.set(bx+f[1]*0.42,top,bz-f[0]*0.42);S.add(w);}
-     R.work={g:b,face:host.ry,clip:'Pip_Knead',top,dough:d,squash:0.18,sq:0,lo:null,hi:null};R.box(bx,bz,0.5,0.6);
+     w.position.set(bx+f[1]*0.42*PS,top,bz-f[0]*0.42*PS);w.scale.multiplyScalar(PS);S.add(w);}
+     R.work={g:b,face:host.ry,clip:'Pip_Knead',top,dough:d,squash:0.18,sq:0,lo:null,hi:null};R.box(bx,bz,0.5*PS,0.6*PS);
      const pl=new T.PointLight(0xffd9a0,8,6.5,1.6);pl.position.set(bx,2.5,bz+0.2);S.add(pl);}
 
     // 客人的坐墊凳、放點心的小桌
@@ -411,7 +412,7 @@ const BUILD={
     // 望遠鏡：沒有對著星星，對著高台的樓梯
     {const g=group(S,0.95,0,-2.3);[[-0.42,0.3],[0.42,0.3],[0,-0.42]].forEach(([x,z])=>rod(g,[x,0,z],[0,1.25,0],0.045,0.035,woodD,8));sph(0.1,gold,0,1.27,0,g,12);
      const d=[0.78,-0.16,-0.42],at=k=>[d[0]*k,1.42+d[1]*k,d[2]*k];rod(g,at(-0.75),at(-0.1),0.09,0.11,0x4d5a96,18);rod(g,at(-0.12),at(0.95),0.13,0.17,0x5c6aac,20);[-0.78,-0.12,0.35,0.95].forEach(k=>rod(g,at(k-0.03),at(k+0.03),k<-0.5?0.1:0.185,k<-0.5?0.1:0.185,gold,20));rod(g,at(-0.95),at(-0.78),0.055,0.06,0x2f3350,12);
-     R.box(0.95,-2.3,0.42,0.42);spot(R,'scope',g,[1.95,-1.75],0.85,2.35);}
+     R.box(0.95,-2.3,0.42,0.42);spot(R,'scope',g,[1.9,-1.6],0.95,2.35);}
 
     // 星圖和下面的矮書架
     {const g=group(S,-2.05,0,-3.8);rbox(2.06,1.46,0.06,wood,0,1.5,0.04,g,0.03);R.map=pic(g,drawStarmap,1.9,1.3,0,2.23,0.08,{lit:true});g.traverse(o=>{o.userData.spot='starmap';});
@@ -439,7 +440,7 @@ const BUILD={
      R.box(3.92,0.9,0.36,0.74);spot(R,'plate',p,[2.98,1.05],0.9,2.1);}
 
     // 客人的坐墊、小桌、吊在上面的月亮燈
-    {const c=sph(0.46,0x8f93c9,1.45,0.17,0.95,S,20);c.scale.set(1,0.4,1);sph(0.05,gold,1.45,0.36,0.95,S,8).scale.y=0.5;}sideTable(R,2.0,-0.3,wood,0x8f93c9,0xf6f0dc);
+    {const c=sph(0.46,0x8f93c9,1.45,0.17,0.95,S,20);c.scale.set(1,0.4,1);sph(0.05,gold,1.45,0.36,0.95,S,8).scale.y=0.5;}sideTable(R,2.5,0.05,wood,0x8f93c9,0xf6f0dc);
     {const m=glowMat(0xffeec0,0.95);cyl(0.01,0.01,0.6,gold,-3.75,3.2,-3.1,S,5);sph(0.25,m,-3.75,3.0,-3.1,S,20).castShadow=false;lamp(R,0xffe2ac,9,7.5,-0.6,2.9,-0.6);lamp(R,0xa8b6ff,5,6,1.2,2.4,-2.6);}
     door(R,0x7a80bd);
     return Object.assign(R,{host:{x:-0.35,z:-1.0,ry:146*DEG,y:0,top:3.15},work:{face:146*DEG},seat:new T.Vector3(1.45,0,0.95),start:new T.Vector3(-2.45,0,2.1),
@@ -527,11 +528,11 @@ const BUILD={
     // 打招呼練習表：夾在小畫架上
     {const g=group(S,3.4,0,1.25,-56*DEG);[-0.36,0.36].forEach(x=>rod(g,[x*1.25,0,0.14],[x*0.5,1.6,-0.08],0.03,0.028,wood,8));rod(g,[0,0,-0.5],[0,1.5,-0.1],0.028,0.028,wood,8);rbox(1.1,0.05,0.14,wood,0,0.55,0.11,g,0.02);const c=group(g,0,0.6,0.07);c.rotation.x=-0.12;rbox(1.12,0.8,0.04,0xc9b58c,0,0,0,c,0.015);R.sheet=pic(c,drawPractice,1.04,0.72,0,0.4,0.028);rbox(0.2,0.07,0.05,0xc9a45c,0,0.76,0.03,c,0.015);R.box(3.4,1.25,0.4,0.45);spot(R,'practice',g,[2.42,1.5],0.85,1.95);}
     // 客人的新坐墊、小桌
-    {const c=sph(0.48,mint,1.35,0.18,0.95,S,20);c.scale.set(1,0.42,1);sph(0.05,cream,1.35,0.38,0.95,S,8).scale.y=0.5;}sideTable(R,1.5,-0.6,wood,0xf3c2cc,0x7a4a30);
+    {const c=sph(0.48,mint,1.35,0.18,0.95,S,20);c.scale.set(1,0.42,1);sph(0.05,cream,1.35,0.38,0.95,S,8).scale.y=0.5;}sideTable(R,1.75,-0.45,wood,0xf3c2cc,0x7a4a30);
     // 左牆邊：一籃毛線、收好的毯子
     {const x=-3.55,z=-0.3;rbox(0.6,0.5,1.0,wood,x,0,z,S,0.05);[0xe7dcf0,0xf3c2cc,0xb9d8ae].forEach((c,i)=>rbox(0.54,0.13,0.86-i*0.06,c,x,0.5+i*0.13,z,S,0.06));cyl(0.26,0.2,0.3,0xc79a5e,x+0.02,0,z+0.95,S,18);[[0,0,0xf3c2cc],[0.12,0.08,0xffe2a0],[-0.1,0.09,0xb6cfe8]].forEach(([a,b,c])=>sph(0.14,c,x+a,0.36,z+0.95+b,S,12));R.box(x,z,0.32,0.52);R.box(x,z+0.95,0.22,0.24);}
     lamp(R,0xffdca4,7,7,0.4,2.7,0.5);door(R,0x6f7fa8);
-    return Object.assign(R,{host:{x:-0.55,z:-0.25,ry:58*DEG,y:0,top:2.7},work:{face:215*DEG},seat:new T.Vector3(1.35,0,0.95),start:new T.Vector3(-2.2,0,2.1),
+    return Object.assign(R,{host:{x:-0.9,z:-0.1,ry:58*DEG,y:0,top:2.7},work:{face:215*DEG},seat:new T.Vector3(1.35,0,0.95),start:new T.Vector3(-2.2,0,2.1),
       dress(s){const n=Math.min(8,2+Math.floor(s.served/2));this.lamps.forEach((l,i)=>{l.visible=i<n;});this.shelfLight.intensity=0.8+n*0.35;this.pillow.visible=s.served>=8;this.stars.visible=s.served>=8;this.sheet.draw(s);
         {const q=this.shade.image.getContext('2d');q.fillStyle='#6b70a6';q.fillRect(0,0,256,128);for(let i=0;i<(s.served>=8?48:9);i++){q.fillStyle='#ffe9b0';q.beginPath();q.arc((i*61)%256,(i*37)%116+6,2.2+(i%4)*1.1,0,7);q.fill();}this.shade.needsUpdate=true;}
         const q=this.view.image.getContext('2d');q.fillStyle=grad(q,0,128,'#343a6b','#8f84ad');q.fillRect(0,0,128,128);q.fillStyle='#fff3cf';q.beginPath();q.arc(44,46,5,0,7);q.fill();q.fillStyle='rgba(255,243,207,.25)';q.beginPath();q.arc(44,46,12,0,7);q.fill();[[80,26],[24,84],[70,90]].forEach(([x,y])=>{q.fillStyle='rgba(255,243,207,.5)';q.beginPath();q.arc(x,y,1.6,0,7);q.fill();});this.view.needsUpdate=true;}});},
