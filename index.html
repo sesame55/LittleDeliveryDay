@@ -1097,11 +1097,15 @@ function cupGroup(c,mochi){const g=new THREE.Group();let wy;
 // 要送的信也一樣配一杯飲料（'letter'），信先配、點心後配；撿到的事件失物（'ev:<種類>'）比較大，自己佔最後一盤
 const carryKind=()=>{try{return CARRY?CARRY.kind:null;}catch(e){return null;}};   // 撿到的事件失物種類
 const hasLetter=()=>{try{return REQS.some(r=>!r.done&&r.type==='letter'&&r.stage===1);}catch(e){return false;}};   // 啟動初期 REQS 還沒建好時當作沒有信
-function trayPlan(){const out=[],ex=[...(hasLetter()?['letter']:[]),...Array(snacks).fill('snack')];let d=0,e=0;
-  while(e<ex.length&&d<tray.length)out.push([d++,ex[e++]]);
-  while(d<tray.length){out.push(d+1<tray.length?[d,d+1]:[d]);d+=2;}
-  while(e<ex.length){out.push(ex.slice(e,e+2));e+=2;}
-  if(carryKind())out.push(['ev:'+carryKind()]);
+// 最多就是手上一盤＋身後四盤（P.extra）。東西太多排不下時，把點心疊起來（'snack2'＝同一個位置疊兩個）
+function trayPlan(){const L=hasLetter()?['letter']:[],ev=carryKind(),max=1+P.extra.length-(ev?1:0);
+  const deal=k=>{const out=[],ex=[...L,...Array.from({length:k},(_,i)=>{const n=Math.floor(snacks/k)+(i<snacks%k?1:0);return n>1?'snack'+n:'snack';})];let d=0,e=0;   // k＝點心分成幾疊
+    while(e<ex.length&&d<tray.length)out.push([d++,ex[e++]]);
+    while(d<tray.length){out.push(d+1<tray.length?[d,d+1]:[d]);d+=2;}
+    while(e<ex.length){out.push(ex.slice(e,e+2));e+=2;}
+    return out;};
+  let k=snacks,out=deal(k);while(out.length>max&&k>1)out=deal(--k);
+  if(ev)out.push(['ev:'+ev]);
   return out;}
 // 盤子上的信：平放，稍微斜一點
 // 盤子上的事件失物（鴿子、帽子、望遠鏡、小鳥）：自己佔一個金邊盤，最長縮到約 0.8 m（可以稍微超出盤子），底部貼在盤面
@@ -1110,17 +1114,18 @@ function eventOnTray(kind){const m=specialMesh(kind),g=new THREE.Group();g.add(m
   _eb.setFromObject(m);_eb.getSize(_es);const k=Math.min(1,0.8/Math.max(_es.x,_es.z,0.01));
   m.scale.multiplyScalar(k);m.position.y-=_eb.min.y*k;g.rotation.y=0.4;g.traverse(o=>{o.userData.noPick=true;});return g;}
 function letterOnTray(){const g=specialMesh('letter');g.scale.setScalar(0.8);g.position.y=0.01;g.rotation.y=-0.35;g.traverse(o=>{o.userData.noPick=true;});return g;}
-// 盤子上的點心（可頌）：底部在盤面上
-function snackOnTray(){let g=glbItem('snack_croissant');
-  if(g)g.scale.setScalar(0.75);else{g=new THREE.Group();croissant(g,0,0.08,0,0.4);}
-  g.rotation.y=0.5;g.userData.noPick=true;return g;}
+// 盤子上的點心（可頌）：底部在盤面上；n＝疊幾個，上面的轉一個方向、稍微壓下去一點
+function snackOnTray(n=1){const pile=new THREE.Group();for(let i=0;i<n;i++){let g=glbItem('snack_croissant');
+    if(g)g.scale.setScalar(0.75);else{g=new THREE.Group();croissant(g,0,0.08,0,0.4);}
+    g.rotation.y=0.5+i*1.3;if(i){_eb.setFromObject(pile);g.position.y=(_eb.max.y-_eb.min.y)*0.86;}pile.add(g);}
+  pile.traverse(o=>{o.userData.noPick=true;});return pile;}
 // 新版小泡：照 trayPlan 分盤，第二盤以後有東西才出現；舊版：全部放在同一個托盤，失物、信、點心浮在上方
 function renderTray(){
   cupMeshes.forEach(c=>c.removeFromParent());cupMeshes=[];const mochi=!!P.anchor,SL=slots(cap);
   if(!mochi)tray.forEach((c,i)=>{const g=cupGroup(c,false);g.position.set(SL[i][0],-0.03,SL[i][1]);P.tray.add(g);cupMeshes.push(g);});
   else{const plates=trayPlan(),all=[P.tray,...P.extra];
     plates.forEach((p,k)=>p.forEach((it,j)=>{
-      const g=it==='snack'?snackOnTray():it==='letter'?letterOnTray():typeof it==='string'?eventOnTray(it.slice(3)):cupGroup(tray[it],true);
+      const g=String(it).startsWith('snack')?snackOnTray(+it.slice(5)||1):it==='letter'?letterOnTray():typeof it==='string'?eventOnTray(it.slice(3)):cupGroup(tray[it],true);
       g.position.set(p.length===2?(j?TR.cupX:-TR.cupX):0,0,0);all[k].add(g);cupMeshes.push(g);}));
     P.extra.forEach((t,k)=>{const on=plates.length>k+1;if(on&&!t.visible)t.userData.init=false;t.visible=on;});
     all.forEach((t,k)=>trayLook(t,!plates[k]?0:String(plates[k][0]).startsWith('ev:')?2:plates[k].length));}   // 失物用大的金邊盤
@@ -1268,7 +1273,7 @@ const SHOP=[
   {id:'tray',name:_t('大托盤'),desc:_t('托盤多放 1 杯'),costs:[5,12],apply:l=>{cap=3+l;}},
   {id:'speed',name:_t('輕飄飄'),desc:_t('移動速度變快'),costs:[4,10],apply:l=>{speed=5.5+l*0.9;}},
   {id:'spirit',name:_t('靈力瓶'),desc:_t('穿牆可以撐更久'),costs:[5,12],apply:l=>{spiritMax=1+l*0.5;}},
-  {id:'snack',name:_t('點心櫃'),desc:_t('可以從甜點櫃拿點心，順手送給客人'),costs:[8,16],apply:l=>{snackMax=l;snacks=Math.min(snacks,l);}},
+  {id:'snack',name:_t('點心櫃'),desc:_t('從甜點櫃拿點心，順手送給客人。每升一級多拿 1 個'),costs:[8,16,20,24,28],apply:l=>{snackMax=l;snacks=Math.min(snacks,l);}},
   {id:'bag',name:_t('收集袋'),desc:_t('每天鎮上多出現 4 個收集物'),costs:[6],apply:l=>{extraItems=l*4;}},
   {id:'lights',name:_t('咖啡店燈串'),desc:_t('店裡掛上彩色燈泡，每天打烊多拿 3 ♥'),costs:[10],apply:l=>{lightsGroup.visible=!!l;closeBonus=l*3;}},
   deco('flower',_t('四季花圃'),_t('咖啡店門口的木頭花箱，花會跟著季節換；第二級加到廣場旁'),[18,30]),
@@ -1483,7 +1488,7 @@ function renderTops(){
     [['',_t('無')],...Object.entries(TOPS).map(([k,t])=>[k,t.name])].map(([k,nm])=>`<button type="button" data-cup="${i}" data-top="${k}" class="${(c.top||'')===k?'on':''}">${nm}</button>`).join('')+`</div></div>`).join('');
   const known=NPCS.filter(n=>n.likeKnown||n.hintHeard).map(n=>n.likeKnown?_t`${n.name}：最愛${likeName(n)}`:_t`${n.name}：${n.hintTxt}`);
   $('topHints').innerHTML=known.length?known.map(t=>`<li>${t}</li>`).join(''):_t('<li>還不知道大家的喜好。送咖啡時多注意客人說的話。</li>');}
-function takeSnack(){if(!snackMax){toast(_t('在小店買「點心櫃」就能拿點心'));return;}if(snacks>=snackMax){toast(_t('點心已經拿滿了'));return;}
+function takeSnack(){if(!snackMax){toast(_t('在小店買「點心櫃」就能拿點心'));return;}if(snacks>=snackMax){toast(UP.snack<SHOP.find(x=>x.id==='snack').costs.length?_t('點心已經拿滿了。想多拿，可以到小店升級點心櫃'):_t('點心已經拿滿了'));return;}
   snacks=snackMax;renderTray();toast(_t`拿了點心（${snacks}/${snackMax}）`);chime([659,880]);}
 function deliver(n){
   if(n.state==='arriving'){welcome(n);return;}
@@ -1514,7 +1519,7 @@ function deliver(n){
   hearts+=h;STATS.total+=h;DAY.earned+=h;$('hearts').textContent=hearts;if(!$('shop').classList.contains('hidden'))renderShop();
   n.served++;n.order=null;n.cool=7+Math.random()*8;n.joy=1.6;DAY.done++;if(!NIGHT.on)STATS.dayServed++;
   oneShot(n,'happy');oneShot(P,P.glb&&P.glb.acts.deliver?'deliver':'happy');   // v6 主角有送達動作
-  let line=liked?pick(L.liked):seasonal&&SEASONS[CLOCK.season].fav[n.id]?SEASONS[CLOCK.season].fav[n.id]:liked?pick(L.liked):ate?pick(L.snack):lineOf(n,'deliver');
+  let line=liked?pick(L.liked):seasonal&&SEASONS[CLOCK.season].fav[n.id]?SEASONS[CLOCK.season].fav[n.id]:liked?pick(L.liked):ate&&(n.ateDay!==DAY.n||Math.random()<0.35)?pick(L.snack):lineOf(n,'deliver');if(ate)n.ateDay=DAY.n;   // 今天第一次配點心一定會說點心的話，之後偶爾才說
   if(!line)line=pick(L.deliver);
   if(!liked&&cup.top&&!seasonal)line=_t`${TOPS[cup.top].name}也不錯。`;
   sayKeep(n,line,3.4);
@@ -3756,7 +3761,7 @@ function step(){
   renderer.autoClear=false;renderer.clearDepth();renderer.render(overlay,camera);renderer.autoClear=true;
   requestAnimationFrame(step);}
 document.fonts?.ready.then(()=>{NPCS.forEach(n=>n.bkey='redraw');labelTxt='';signs.forEach(s=>{s.m.material.map=textTex(...s.args);s.m.material.needsUpdate=true;});});
-window.__game={TRY,EN,AUTO,Walk,canPlan,autoStart,autoStop,autoToggle,autoCost,autoOk,SET,walk(x,z){target=new THREE.Vector3(x,0,z);targetIt=null;stuck=0;},MILK,MILKS,Milk,MILK_CAM,get MILKW(){return MILKW;},get PUFF(){return PUFF;},milkOpen,milkReady,milkWant,milkSync,milkTo,milkHint,BUD,BUDS,Bud,BUD_CAM,get BUDW(){return BUDW;},LGATE,budOpen,budReady,budWant,budSync,budTo,budHint,get WICK(){return WICK;},HUE,HUES,Hue,HUE_CAM,get HUEW(){return HUEW;},HGATE,hueOpen,hueReady,hueWant,hueSync,get NIB(){return NIB;},hueTo,OVEN,OVS,LAND,Oven,WIND,FGATE,ovenOpen,ovenSync,ovenWant,ovenReady,get RYE(){return RYE;},gapOf,SQ,inWall,canStand,onDeck,heightAt,OUT_SPOTS,IN_SPOTS,NIGHT_SPOTS,DEW_SPOTS,FETCH_SPOTS,ISL,ISLE,V,isleOpen,isleZone,LH,INR,BODY,get FX(){return fx;},P,LGT,SCN,LIGHT,get FARO(){return FARO;},LAMPS,Light,faroSync,lightWant,deckAt,set envT(v){envT=v;},setHearts(v){hearts=v;$('hearts').textContent=v;},HS,FURN,homeGuest,homeSleep,newDay,TUT,lineOf,CLOCK,showLook,MAIL,EASEL,DCAM,mailReady,view(p,d){pitch=p;dist=d;},get yaw(){return yaw;},set yaw(v){yaw=v;},VISIT,V,DOORS,TALK,enterRoom,leaveRoom,lookOf,Rooms,showDaySummary,interact,get nearest(){return nearest;},renderer,camera,bubbleLines,get NEWS(){return NEWS;},buy,decoNews,decoLine,wrapText,npcChat,npcOut,PLAN,openPlan,planState,handleSpecial,onSpecial,reqCredit,renderBook,PAIR_CD,openShop,OPEN_SIGN,REQS,EVENT,STATS,genReqs,triggerEvent,checkArrivals,residents,COL,ROUTES,NEWPATHS,TREES,DECK,pos,NPCS,tray,MACH,objective,UP,DAY,INV,ITEMS,CLOCK,NIGHT,startNight,newDay,setClock,applySeason,deliver,brew,TOPS};
+window.__game={TRY,EN,trayPlan,takeSnack,get snacks(){return snacks;},get snackMax(){return snackMax;},AUTO,Walk,canPlan,autoStart,autoStop,autoToggle,autoCost,autoOk,SET,walk(x,z){target=new THREE.Vector3(x,0,z);targetIt=null;stuck=0;},MILK,MILKS,Milk,MILK_CAM,get MILKW(){return MILKW;},get PUFF(){return PUFF;},milkOpen,milkReady,milkWant,milkSync,milkTo,milkHint,BUD,BUDS,Bud,BUD_CAM,get BUDW(){return BUDW;},LGATE,budOpen,budReady,budWant,budSync,budTo,budHint,get WICK(){return WICK;},HUE,HUES,Hue,HUE_CAM,get HUEW(){return HUEW;},HGATE,hueOpen,hueReady,hueWant,hueSync,get NIB(){return NIB;},hueTo,OVEN,OVS,LAND,Oven,WIND,FGATE,ovenOpen,ovenSync,ovenWant,ovenReady,get RYE(){return RYE;},gapOf,SQ,inWall,canStand,onDeck,heightAt,OUT_SPOTS,IN_SPOTS,NIGHT_SPOTS,DEW_SPOTS,FETCH_SPOTS,ISL,ISLE,V,isleOpen,isleZone,LH,INR,BODY,get FX(){return fx;},P,LGT,SCN,LIGHT,get FARO(){return FARO;},LAMPS,Light,faroSync,lightWant,deckAt,set envT(v){envT=v;},setHearts(v){hearts=v;$('hearts').textContent=v;},HS,FURN,homeGuest,homeSleep,newDay,TUT,lineOf,CLOCK,showLook,MAIL,EASEL,DCAM,mailReady,view(p,d){pitch=p;dist=d;},get yaw(){return yaw;},set yaw(v){yaw=v;},VISIT,V,DOORS,TALK,enterRoom,leaveRoom,lookOf,Rooms,showDaySummary,interact,get nearest(){return nearest;},renderer,camera,bubbleLines,get NEWS(){return NEWS;},buy,decoNews,decoLine,wrapText,npcChat,npcOut,PLAN,openPlan,planState,handleSpecial,onSpecial,reqCredit,renderBook,PAIR_CD,openShop,OPEN_SIGN,REQS,EVENT,STATS,genReqs,triggerEvent,checkArrivals,residents,COL,ROUTES,NEWPATHS,TREES,DECK,pos,NPCS,tray,MACH,objective,UP,DAY,INV,ITEMS,CLOCK,NIGHT,startNight,newDay,setClock,applySeason,deliver,brew,TOPS};
 /* ---------- 試玩入口：選一段，直接上島（TRY 在程式最前面，文字與進度在 data.js 的 TRIAL） ---------- */
 function tryPanel(end){$('tryTitle').textContent=end?TRY.D.end.title:TRY.D.title;$('tryText').textContent=end?TRY.D.end.text:TRY.D.text;$('tryParts').classList.remove('hidden');toggle('trial',true);}
 // 同一頁只開始一次；要換一段或重玩，就用乾淨的進度重新載入
