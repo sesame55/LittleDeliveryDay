@@ -41,6 +41,7 @@
     <dt class="kb"><kbd>E</kbd></dt><dd class="kb">沖煮、送餐、聊天</dd>
     <dt class="kb"><kbd>Shift</kbd></dt><dd class="kb">按一下開始穿牆，再按一次停止；會消耗靈力，用完會自動停</dd>
     <dt class="kb"><kbd>R</kbd></dt><dd class="kb">安排這趟：自己選送給誰、先後順序（不用也沒關係）</dd>
+    <dt class="kb"><kbd>T</kbd></dt><dd class="kb">自動走：第二天起，排好順序後讓小泡自己去送。按方向鍵就換你走</dd>
     <dt class="kb"><kbd>J</kbd></dt><dd class="kb">咖啡簿（含客人喜好）</dd>
     <dt class="kb"><kbd>B</kbd></dt><dd class="kb">小店：升級、布置小鎮</dd>
     <dt class="kb">載入模型</dt><dd class="kb">選取 Blender 匯出的 char_player、char_mori、char_pip、char_vega、char_juno、char_lulu、char_pom 的 .glb 檔，換成精緻模型</dd>
@@ -48,6 +49,7 @@
     <dt class="tc">搖桿</dt><dd class="tc">按住螢幕左半邊拖曳就能移動，越往外推走越快</dd>
     <dt class="tc">穿牆</dt><dd class="tc">點「穿牆」開始，再點一次停止；靈力用完會自動停</dd>
     <dt class="tc">安排這趟</dt><dd class="tc">在咖啡機旁可以自己選送給誰、先後順序（不用也沒關係）</dd>
+    <dt class="tc">自動走</dt><dd class="tc">第二天起，排好順序後讓小泡自己去送。動一下搖桿就換你走</dd>
     <dt class="tc">轉視角</dt><dd class="tc">右半邊拖曳；兩指縮放</dd>
     <dt class="tc">互動</dt><dd class="tc">走近後按下方綠色按鈕，或直接點客人、咖啡機</dd>
     <dt class="kb">拖曳／滾輪</dt><dd class="kb">轉動視角／縮放</dd>
@@ -98,6 +100,7 @@
   <h2>配料台</h2>
   <p>幫托盤上的飲料加配料。每位客人都有最愛的口味，猜中會多拿愛心。</p>
   <div id="topList"></div>
+  <button id="topsGo" class="act wide hidden" type="button" data-close="tops">加好了，出發</button>
   <h3 class="sub">目前知道的喜好</h3>
   <ul id="topHints" class="hints"></ul>
 </aside>
@@ -105,6 +108,7 @@
   <button class="x" type="button" data-close="plan" aria-label="關閉">×</button>
   <h2>安排這趟</h2>
   <p id="planInfo"></p>
+  <button id="planAuto" class="switch hidden" type="button" role="switch" aria-checked="false"><span><b>讓小泡自己走</b><small>照順序一站一站送。想自己走，隨時動一下就好</small></span><i></i></button>
   <ul id="planList" class="planlist"></ul>
   <button id="planGo" class="act wide" type="button"></button>
   <button id="planClear" class="act wide alt" type="button"></button>
@@ -157,6 +161,7 @@
   <div class="mid">
     <button id="act" class="act hidden" type="button"><kbd>E</kbd><span id="actTxt"></span></button>
     <button id="planBtn" class="act sub2 hidden" type="button"><kbd>R</kbd><span id="planTxt">安排這趟</span></button>
+    <button id="autoBtn" class="act sub2 hidden" type="button"><kbd>T</kbd><span id="autoTxt">自動走</span></button>
     <button id="furnBtn" class="act sub2 hidden" type="button"><kbd>B</kbd><span>布置房間</span></button>
     <button id="visitBack" class="act sub2 hidden" type="button">改天再去</button>
     <p id="hint">跟著綠色箭頭走到<b>咖啡機</b></p>
@@ -190,6 +195,7 @@ import * as Hue from './hue.js';   // 三色島：Juno 的老朋友 Nib 的家
 import * as Bud from './bud.js';   // 燈芽島：種小夜燈的園丁 Wick 的家
 import * as Milk from './milk.js';   // 奶泡雲（大咖啡杯、杯子屋、拉花、小鎮這一側的小雲）
 import * as Plan from './plan.js';   // 「安排這趟」的規則：杯子怎麼分給客人
+import * as Walk from './walk.js';   // 「自動走」的規則：怎麼繞過房子和樹走到目的地
 import * as MC from './model-config.js';   // 模型設定：檔名清單、角色資料、各模型的擺放位置
 const DEG=Math.PI/180;   // 設定檔的角度用「度」，乘上 DEG 換成程式用的弧度
 let PP=null;
@@ -975,6 +981,9 @@ function drawBubble(n){
   n.bt.needsUpdate=true;}
 // 「安排這趟」的名單：[{id:客人, no:第幾張訂單}]，照送的順序排。訂單編號用來分辨同一位客人的新舊訂單
 const PLAN=[];
+// 「自動走」：on＝小泡正在自己走、goal＝現在要去的地方（客人、配料台、咖啡機）、path＝要依序走過的點、t＝多久後重新找一次路、wait＝停下來聽客人說話幾秒、
+// tops＝這趟問過配料了、tries＝同一站試了幾次、st／sx／sz／slow＝有沒有卡住、told＝說明過怎麼接手了
+const AUTO={on:false,goal:null,path:[],t:0,wait:0,tops:false,tries:0,st:0,sx:0,sz:0,slow:0,told:false};
 function planNo(n){return n.order?PLAN.findIndex(e=>e.id===n.id)+1:0;}
 
 const P={g:new THREE.Group(),tray:new THREE.Group(),sh:blob(1.6),blinkT:2};scene.add(P.g);
@@ -1453,7 +1462,9 @@ function brew(){
   chime([523,659,784]);steam(16);}
 function openTops(){if(!tray.length){toast('托盤是空的，先沖飲料再來加配料');return;}renderTops();toggle('tops',true);}
 function renderTops(){
-  $('topList').innerHTML=tray.map((c,i)=>`<div class="toprow"><span class="cup"><span class="dot" style="background:${DRINKS[c.d].band}"></span>${DRINKS[c.d].name}</span><div class="topbtns">`+
+  // 安排過順序的，寫上每一杯是誰的、他喜歡什麼
+  const st=PLAN.length?planState():null,who=i=>{const w=st?.list.find(w=>st.cup.get(w.id)===i);if(!w)return '';const n=npcOf(w.id);return `<small>給 ${n.name}${w.rq?'・委託要加'+TOPS[w.rq.top].name:n.likeKnown?'・最愛'+likeName(n):''}</small>`;};
+  $('topList').innerHTML=tray.map((c,i)=>`<div class="toprow"><span class="cup"><span class="dot" style="background:${DRINKS[c.d].band}"></span>${DRINKS[c.d].name}${who(i)}</span><div class="topbtns">`+
     [['','無'],...Object.entries(TOPS).map(([k,t])=>[k,t.name])].map(([k,nm])=>`<button type="button" data-cup="${i}" data-top="${k}" class="${(c.top||'')===k?'on':''}">${nm}</button>`).join('')+`</div></div>`).join('');
   const known=NPCS.filter(n=>n.likeKnown||n.hintHeard).map(n=>n.likeKnown?`${n.name}：最愛${likeName(n)}`:`${n.name}：${n.hintTxt}`);
   $('topHints').innerHTML=known.length?known.map(t=>`<li>${t}</li>`).join(''):'<li>還不知道大家的喜好。送咖啡時多注意客人說的話。</li>';}
@@ -1801,7 +1812,7 @@ function showDaySummary(){const first=!DAY.closed;
   $('nightBtn').textContent=(CLOCK.dayIn===7&&(CLOCK.season===1||CLOCK.season===3))?`夜間營業（今晚是${s.fest}）`:'夜間營業（4 杯）';
   $('dayNext').textContent=`${NIGHT.on?'睡覺':'直接睡覺'}，開始第 ${DAY.n+1} 天`;
   toggle('day',true);if(first)chime([523,659,784,1047,1319]);}
-function resetNPCs(night){PLAN.length=0;NPCS.forEach((n,i)=>{n.pos[0]=n.home[0];n.pos[1]=n.home[1];n.pos[2]=n.home[2];n.ri=1;n.wait=0.5+i;npcSync(n);n.order=null;n.bkey='x';n.cool=night?2+i*3:2+i*4;n.greeted=false;n.metToday=false;hush(n);n.chatT=0;});NPCS.forEach(n=>{if(n.state==='arriving')placeArriving(n);});trip=0;}
+function resetNPCs(night){PLAN.length=0;autoStop();NPCS.forEach((n,i)=>{n.pos[0]=n.home[0];n.pos[1]=n.home[1];n.pos[2]=n.home[2];n.ri=1;n.wait=0.5+i;npcSync(n);n.order=null;n.bkey='x';n.cool=night?2+i*3:2+i*4;n.greeted=false;n.metToday=false;hush(n);n.chatT=0;});NPCS.forEach(n=>{if(n.state==='arriving')placeArriving(n);});trip=0;}
 function newDay(first){
   if(!first){STATS.lastServed=STATS.dayServed;STATS.stoneYesterday=STATS.stoneToday;DAY.n++;}
   STATS.dayServed=0;STATS.stoneToday=false;NIGHT.on=false;
@@ -1861,6 +1872,7 @@ function objective(){
   if(SCN.on)return null;
   if(VISIT.id)return DOORS[VISIT.id];   // 正要去作客：帶路到他家門口
   if(!DAY.open&&!NIGHT.on)return OPEN_SIGN;
+  if(AUTO.on&&AUTO.goal)return AUTO.goal;   // 小泡自己走的時候，箭頭指著牠要去的地方
   if(PLAN.length){const st=planState();
     // 還在店裡、有人指定配料但還沒加：先去配料台（走出店門就當作不加了）
     if(inCafe(pos)&&st.list.some(w=>w.rq&&st.cup.has(w.id)&&tray[st.cup.get(w.id)].top!==w.rq.top))return TOPST;
@@ -1871,7 +1883,7 @@ function objective(){
   if(needed().length&&(tray.length<cap||trayStuck()))return MACH;
   return V.oven.s===1&&ovenOpen()?DOORS.oven:V.oven.s===2&&ovenWant('pip')?npcOf('pip'):V.hue.s===1&&hueOpen()?DOORS.hue:V.hue.s===2&&hueWant('juno')?npcOf('juno'):V.bud.s===1&&budOpen()?DOORS.bud:V.bud.s===2&&NIGHT.on&&lightWant('lulu')?npcOf('lulu'):V.milk.s===1&&milkOpen()?DOORS.milk:V.milk.s===2&&lightWant('mori')?npcOf('mori'):null;}   // 沒有別的事了：帶路去小島、把可頌拿給 Pip、把畫拿給 Juno、把小夜燈還給 Lulu、把那杯雲拿給 Mori
 
-/* ---------- 安排這趟：自己選送給誰、先後順序（規則在 plan.js）。不安排就照舊自動 ---------- */
+/* ---------- 安排這趟：自己選送給誰、先後順序（規則在 plan.js）。不安排就跟著箭頭走 ---------- */
 function wantOf(n){return {id:n.id,d:n.order,rq:n.reqC&&!n.reqC.done&&(!NIGHT.on||n.reqC.d===n.order)?{d:n.reqC.d,top:n.reqC.top}:null,liked:c=>isLiked(n,c)};}
 function allWants(){return NPCS.filter(n=>n.state==='resident'&&npcOut(n)).map(wantOf);}
 // 名單裡已經送完、換了新訂單、不在鎮上的拿掉
@@ -1886,7 +1898,7 @@ function openPlan(){if(!$('plan').classList.contains('hidden')){$('plan').classL
 // 這位客人能不能加進名單：托盤上有他的杯子，或在咖啡機旁而且還放得下
 function planFits(list){const m=planState(list).miss.length;return m<=Math.max(atMach()?cap-tray.length:0,planState().miss.length);}
 function renderPlan(){prunePlan(DRAFT);const st=planState(DRAFT),room=cap-tray.length-st.miss.length,here=atMach();
-  const key=JSON.stringify([DRAFT,tray.map(c=>[c.d,c.top]),NPCS.map(n=>[n.order,n.likeKnown,n.hintHeard]),here,cap,PLAN.length]);if(key===planKey)return;planKey=key;
+  const key=JSON.stringify([DRAFT,tray.map(c=>[c.d,c.top]),NPCS.map(n=>[n.order,n.likeKnown,n.hintHeard]),here,cap,PLAN.length,SET.auto,DAY.n]);if(key===planKey)return;planKey=key;
   $('planInfo').textContent=here?`點一下客人加入，再點一下取消。托盤還可以放 ${Math.max(0,room)} 杯。`:'離咖啡機比較遠，現在只能調整托盤上已經有的飲料。';
   const O=NPCS.filter(n=>n.order&&npcOut(n)),no=n=>DRAFT.findIndex(e=>e.id===n.id);
   O.sort((a,b)=>(no(a)<0?99:no(a))-(no(b)<0?99:no(b)));
@@ -1896,8 +1908,10 @@ function renderPlan(){prunePlan(DRAFT);const st=planState(DRAFT),room=cap-tray.l
     const cup=on?(c?(w.rq&&c.top!==w.rq.top?`已有杯子，還沒加${TOPS[w.rq.top].name}`:'已有杯子'):'會幫你沖'):fit?'':here?'托盤放不下了':'要回咖啡機沖';
     return `<li class="${on?'on':''}"><button type="button" class="pick" data-pick="${n.id}" aria-pressed="${on}" ${fit?'':'disabled'}><i>${on?k+1:''}</i><span><b>${n.name}</b>　<span class="dot" style="background:${DRINKS[n.order].band}"></span>${DRINKS[n.order].name}<small>${like}</small><small>約 ${Math.round(Math.hypot(n.pos[0]-pos.x,n.pos[2]-pos.z))} 公尺${cup?' · '+cup:''}</small></span></button>`+
       (on&&DRAFT.length>1?`<span class="mv"><button type="button" data-mv="-1" data-id="${n.id}" aria-label="${n.name} 往前" ${k?'':'disabled'}>▲</button><button type="button" data-mv="1" data-id="${n.id}" aria-label="${n.name} 往後" ${k<DRAFT.length-1?'':'disabled'}>▼</button></span>`:'')+'</li>';}).join('')||'<li>現在沒有人點單</li>';
-  const m=here?st.miss.length:0;$('planGo').disabled=!DRAFT.length;$('planGo').textContent=!DRAFT.length?'先選一位客人':m?`沖 ${m} 杯，照這個順序送`:'照這個順序送';
-  $('planClear').textContent=PLAN.length?'取消安排，改回自動':'不安排，自動就好';}
+  const m=here?st.miss.length:0;$('planGo').disabled=!DRAFT.length;$('planGo').textContent=!DRAFT.length?'先選一位客人':autoOk()&&SET.auto?m?`沖 ${m} 杯，讓小泡去送`:'讓小泡照順序去送':m?`沖 ${m} 杯，照這個順序送`:'照這個順序送';
+  $('planAuto').classList.toggle('hidden',!autoOk());$('planAuto').setAttribute('aria-checked',!!SET.auto);
+  $('planClear').textContent=PLAN.length?'取消安排，改回跟著箭頭':'不安排，跟著箭頭就好';}
+$('planAuto').addEventListener('click',()=>{saveSet('auto',SET.auto?0:1);renderPlan();});
 $('planList').addEventListener('click',e=>{const mv=e.target.closest('[data-mv]'),pk=e.target.closest('[data-pick]');
   if(mv){const i=DRAFT.findIndex(x=>x.id===mv.dataset.id),j=i+ +mv.dataset.mv;if(i<0||j<0||j>=DRAFT.length)return;[DRAFT[i],DRAFT[j]]=[DRAFT[j],DRAFT[i]];}
   else if(pk){const i=DRAFT.findIndex(x=>x.id===pk.dataset.pick),n=NPCS.find(x=>x.id===pk.dataset.pick);if(i>=0)DRAFT.splice(i,1);else if(n?.order&&planFits([...DRAFT,{id:n.id,no:n.ono}]))DRAFT.push({id:n.id,no:n.ono});}
@@ -1907,9 +1921,65 @@ $('planGo').addEventListener('click',()=>{unlockAudio();const st=planState(DRAFT
   PLAN.splice(0,PLAN.length,...DRAFT);const add=atMach()?st.miss.slice(0,cap-tray.length):[];
   if(add.length){tray.push(...add.map(w=>({d:w.d,top:null})));trip=0;renderTray();steam(16);}
   toast((add.length?'沖好了：'+add.map(w=>DRINKS[w.d].name).join('、')+'。':'')+'這趟的順序：'+PLAN.map(e=>nameOf(e.id)).join(' → '),3.6);
-  chime([523,659,784]);$('plan').classList.add('hidden');save();});
-$('planClear').addEventListener('click',()=>{if(PLAN.length){PLAN.length=0;toast('改回自動帶路');save();}$('plan').classList.add('hidden');});
+  chime([523,659,784]);$('plan').classList.add('hidden');if(SET.auto)autoStart();else autoStop();save();});
+$('planClear').addEventListener('click',()=>{if(PLAN.length){PLAN.length=0;autoStop();toast('改回跟著箭頭走');save();}$('plan').classList.add('hidden');});
 $('planBtn').addEventListener('click',()=>{unlockAudio();openPlan();});
+
+/* ---------- 自動走：排好順序以後，小泡照名單自己走過去送（第二天起；怎麼找路在 walk.js） ----------
+   一趟：在店裡先看要不要加配料（知道最愛、或委託指定的才問）→ 一站一站送 → 送完走回咖啡機，有人點單就打開「安排這趟」。
+   只省走路，其他都還是玩家決定：動一下搖桿、方向鍵或點地面就換玩家走，按「自動走」再接著走。面板打開、有人在說故事時會停下來等。不存檔，重新整理後按一下就能繼續。 */
+function autoOk(){return DAY.n>1;}
+function autoStart(){if(!autoOk()||!PLAN.length||DAY.over||VISIT.id)return;target=null;targetIt=null;autoMap.clear();Object.assign(AUTO,{on:true,goal:null,path:[],t:0,wait:0.3,tops:false,tries:0,st:0,slow:0,sx:pos.x,sz:pos.z});autoShow();}
+function autoStop(msg){if(!AUTO.on)return;Object.assign(AUTO,{on:false,goal:null,path:[]});if(msg)toast(msg,3);autoShow();}
+// 玩家自己動了：交給玩家走
+function autoYield(){if(!AUTO.on)return;const more=PLAN.length>0&&!AUTO.told;if(more)AUTO.told=true;autoStop(more?'換你走。想讓小泡接著送，按「自動走」':'');}
+function autoToggle(){if(AUTO.on)autoYield();else if(PLAN.length)autoStart();else if(autoOk()&&canPlan()&&!VISIT.id)openPlan();}
+function autoShow(){const on=AUTO.on||autoOk()&&PLAN.length>0&&canPlan()&&!VISIT.id&&!SCN.on;$('autoBtn').classList.toggle('hidden',!on);$('autoBtn').classList.toggle('on',AUTO.on);if(on)$('autoTxt').textContent=AUTO.on?'停下來':'自動走';
+  $('topsGo').classList.toggle('hidden',!AUTO.on);}
+// 這位客人的杯子要不要先去配料台：委託指定的，或已經知道他最愛什麼、還沒加
+function autoTop(w,st){const c=tray[st.cup.get(w.id)],n=npcOf(w.id);if(!c)return false;return w.rq?c.top!==w.rq.top:n.likeKnown&&!c.top&&(!n.likeDrink||n.likeDrink===c.d);}
+function autoGoal(){if(!DAY.open&&!NIGHT.on||DAY.over||VISIT.id||LGT.eve)return null;
+  if(PLAN.length){const st=planState();if(!AUTO.tops&&inCafe(pos)&&st.list.some(w=>autoTop(w,st)))return TOPST;
+    const w=st.list.find(w=>st.cup.has(w.id));if(w)return npcOf(w.id);}
+  return MACH;}   // 名單上有人的杯子不見了就回去補沖；都送完了也回咖啡機
+// 這一格多難走：房子、樹、桌子過不去；貼著牆和高台邊緣、站著別人的地方盡量避開。
+// 不會動的部分（autoGround）算過就記在 autoMap，不用每次重算；每次出發、或買了新裝飾（COL 變多）時清掉
+const autoMap=new Map();let autoN=0;
+function autoCost(x,z){if(autoN!==COL.length){autoN=COL.length;autoMap.clear();}
+  const k=Math.round((x+60)*20)*4096+Math.round((z+60)*20);let c=autoMap.get(k);if(c===undefined){c=autoGround(x,z);if(autoMap.size<2e5)autoMap.set(k,c);}
+  if(c<Infinity)for(const n of crowd()){if(n===AUTO.goal||n!==FARO&&!npcOut(n)||n===FARO&&LGT.s===5||Math.hypot(x-n.pos[0],z-n.pos[2])>gapOf('player',n.id)+0.2||Math.abs(n.pos[1]-heightAt(x,z))>1.2)continue;c+=5;}
+  return c;}
+function autoGround(x,z){if(!canStand(x,z))return Infinity;const y=heightAt(x,z);let c=1;
+  for(const b of COL){if(b.npc||y>=b.h)continue;const d=Math.max(Math.abs(x-b.x)-b.hw,Math.abs(z-b.z)-b.hd);if(d<R-0.02)return Infinity;if(d<R+0.35)c+=1.2;}
+  for(const [a,b] of [[0.45,0],[-0.45,0],[0,0.45],[0,-0.45]])if(Math.abs(heightAt(x+a,z+b)-y)>0.5)c+=3;
+  return c;}
+// 主迴圈每一格問一次要往哪走（回傳方向，[0,0]＝先站著）
+function autoMove(dt){
+  if(SCN.on||PANELS.some(k=>!$(k).classList.contains('hidden')))return [0,0];
+  if(AUTO.wait>0){AUTO.wait-=dt;return [0,0];}
+  const g=autoGoal();if(!g){autoStop();return [0,0];}
+  if(g!==AUTO.goal)Object.assign(AUTO,{goal:g,path:[],t:0,st:0,slow:0,sx:pos.x,sz:pos.z});
+  const npc=g.kind==='npc',to=npc?[g.pos[0],g.pos[2]]:[g.ip.x,g.ip.z],near=npc?gapOf('player',g.id)+0.4:0.5,d=Math.hypot(to[0]-pos.x,to[1]-pos.z);
+  if(d<near&&Math.abs((npc?g.pos[1]:g.ip.y)-pos.y)<1.2){autoArrive(g,npc);return [0,0];}
+  // 客人會走動，所以隔一下就重新找一次路
+  AUTO.t-=dt;const end=AUTO.path.at(-1);if(!end||AUTO.t<=0||npc&&Math.hypot(end[0]-to[0],end[1]-to[1])>near+0.8){AUTO.t=1.5;
+    const p=Walk.find({from:[pos.x,pos.z],to,near:near-0.15,cost:autoCost,height:heightAt});
+    if(!p){AUTO.path=[];if(++AUTO.slow>3)autoStop('這裡小泡走不過去，換你帶路');else AUTO.wait=0.5;return [0,0];}
+    AUTO.path=p;}
+  // 卡住了嗎：每一秒看一次有沒有前進
+  AUTO.st+=dt;if(AUTO.st>1){if(Math.hypot(pos.x-AUTO.sx,pos.z-AUTO.sz)<0.4){AUTO.t=0;if(++AUTO.slow>4){autoStop('這邊有點擠，換你帶路一下');return [0,0];}}else AUTO.slow=0;AUTO.st=0;AUTO.sx=pos.x;AUTO.sz=pos.z;}
+  while(AUTO.path.length>1&&Math.hypot(AUTO.path[0][0]-pos.x,AUTO.path[0][1]-pos.z)<0.42)AUTO.path.shift();
+  const a=AUTO.path[0]||to,x=a[0]-pos.x,z=a[1]-pos.z,l=Math.hypot(x,z);if(l<0.12){AUTO.path=[];return [0,0];}
+  return [x/l,z/l];}
+function autoArrive(g,npc){AUTO.goal=null;AUTO.path=[];
+  if(!npc&&g===MACH&&!PLAN.length){autoStop();if(canPlan())openPlan();else toast('回到咖啡機了。有人點單，再安排下一趟',3);return;}
+  if(g===TOPST){AUTO.tops=true;AUTO.wait=0.2;openTops();return;}
+  if(++AUTO.tries>4){autoStop('換你看看這一站');return;}   // 同一站試了好幾次都沒送成
+  if(npc){const no=DAY.done;deliver(g);AUTO.wait=2.2;if(DAY.done>no)AUTO.tries=0;}
+  else{brew();AUTO.tops=false;AUTO.wait=0.9;}}
+// 地面箭頭跟著要走的路排（d＝離小泡多遠）
+function autoAt(d){let x=pos.x,z=pos.z;for(const [a,b] of AUTO.path){const l=Math.hypot(a-x,b-z);if(l>0&&d<=l)return [x+(a-x)*d/l,z+(b-z)*d/l,Math.atan2(a-x,b-z)];d-=l;x=a;z=b;}return null;}
+$('autoBtn').addEventListener('click',()=>{unlockAudio();autoToggle();});
 
 /* ---------- 導航：浮動箭頭、地面箭頭、標籤 ---------- */
 const navMat=new THREE.MeshStandardMaterial({color:0x6fa877,emissive:0x4f8a5a,emissiveIntensity:0.5,roughness:0.5});
@@ -1953,6 +2023,7 @@ addEventListener('keydown',e=>{
   if(e.code==='Space'){e.preventDefault();if(onGround){vy=6.6;onGround=false;}}
   if(e.code==='KeyE')interact(nearest);
   if(e.code==='KeyR'&&!e.ctrlKey&&!e.metaKey)openPlan();
+  if(e.code==='KeyT'&&!e.ctrlKey&&!e.metaKey)autoToggle();
   if(e.code==='KeyJ')toggle('book');
   if(e.code==='KeyB')openStore();
   if(e.code==='Escape')PANELS.filter(id=>id!=='day').forEach(id=>$(id).classList.add('hidden'));});
@@ -1995,7 +2066,7 @@ cv.addEventListener('pointerup',e=>{if(e.pointerId===JOY.id){joyEnd();return;}po
   while(o){if(o===machine)it=MACH;if(o===Decor.easelG)it=EASEL;if(o===signG&&!DAY.open&&!NIGHT.on)it=OPEN_SIGN;const n=NPCS.find(n=>n.g===o);if(n&&npcOut(n))it=n;o=o.parent;}
   if(!it&&VISIT.id){const p=hits[0].point,D=DOORS[VISIT.id];if(Math.hypot(p.x-D.house.x,p.z-D.house.z)<3)it=D;}   // 點他家房子＝走到門口
   if(!it){const p=hits[0].point;for(const st of [TOPST,SNACK])if(Math.hypot(p.x-st.loc.x,p.z-st.loc.z)<0.8&&p.y>0.9)it=st;}
-  if(it){target=it.ip.clone();targetIt=it;}else{target=hits[0].point.clone();targetIt=null;}
+  autoYield();if(it){target=it.ip.clone();targetIt=it;}else{target=hits[0].point.clone();targetIt=null;}
   mark.position.set(target.x,heightAt(target.x,target.z)+0.05,target.z);mark.material.opacity=0.9;stuck=0;});
 cv.addEventListener('pointercancel',e=>{if(e.pointerId===JOY.id){joyEnd();return;}pointers.delete(e.pointerId);down=null;});
 $('jumpBtn').addEventListener('pointerdown',e=>{e.preventDefault();unlockAudio();if(onGround){vy=6.6;onGround=false;}});
@@ -3493,13 +3564,14 @@ function readMove(dt){
   const f=(keys.has('KeyW')||keys.has('ArrowUp'))-(keys.has('KeyS')||keys.has('ArrowDown'));
   const s=(keys.has('KeyD')||keys.has('ArrowRight'))-(keys.has('KeyA')||keys.has('ArrowLeft'));
   let moveK=1;const jm=Math.hypot(JOY.x,JOY.y);
-  if(!(f||s||jm>0.18))moveYaw=null;const yw=moveYaw??yaw;   // 鏡頭自動轉的時候，按住的方向照舊，放開再按才換成新的方向
+  if(!(f||s||jm>0.18))moveYaw=null;else autoYield();const yw=moveYaw??yaw;   // 鏡頭自動轉的時候，按住的方向照舊，放開再按才換成新的方向
   if(f||s){mx=-Math.sin(yw)*f+Math.cos(yw)*s;mz=-Math.cos(yw)*f-Math.sin(yw)*s;}
   else if(jm>0.18){const jf=-JOY.y,js=JOY.x;mx=-Math.sin(yw)*jf+Math.cos(yw)*js;mz=-Math.cos(yw)*jf-Math.sin(yw)*js;moveK=Math.min(1,0.35+jm*0.8);
     if(moveYaw===null)yaw+=JOY.x*Math.abs(JOY.x)*dt*0.9;}
   else if(target){const dx=target.x-pos.x,dz=target.z-pos.z,d=Math.hypot(dx,dz);
     if(d<(targetIt?0.35:0.25)){if(targetIt){const it=targetIt;target=null;targetIt=null;interact(it);}else target=null;}
     else{mx=dx/d;mz=dz/d;}}
+  else if(AUTO.on)[mx,mz]=autoMove(dt);
   const len=Math.hypot(mx,mz);const moving=len>0.01;if(moving){mx/=len;mz/=len;}
   return {mx,mz,moveK,moving};}
 function step(){
@@ -3571,7 +3643,8 @@ function step(){
     else act=nearest.order?(tray.some(c=>c.d===nearest.order)?`把${DRINKS[nearest.order].name}交給 ${nearest.name}`:`${nearest.name} 想要${DRINKS[nearest.order].name}`):`和 ${nearest.name} 打招呼`;}
   if(act!==lastAct){lastAct=act;$('act').classList.toggle('hidden',!act);$('actTxt').textContent=act;}
 
-  if(frame%10===0){const far=!atMach(),show=canPlan()&&(!far||PLAN.length>0);$('planBtn').classList.toggle('hidden',!show);if(show)$('planTxt').textContent=PLAN.length?'調整這趟':'安排這趟';
+  if(frame%10===0){const far=!atMach(),show=canPlan()&&(!far||PLAN.length>0);$('planBtn').classList.toggle('hidden',!show);if(show)$('planTxt').textContent=PLAN.length?'調整這趟':'安排這趟';autoShow();
+    if(!far&&!SET.autoTip&&SET.auto===undefined&&autoOk()&&show&&!PLAN.length&&!SCN.on&&!VISIT.id&&!toastQ.length&&!$('toast').classList.contains('on')){saveSet('autoTip',1);toast('小泡認得路了。在「安排這趟」可以打開「讓小泡自己走」',4.6);}
     $('visitBack').classList.toggle('hidden',!VISIT.id||VISIT.busy||SCN.on);
     if(!$('plan').classList.contains('hidden'))renderPlan();}
   // 導航
@@ -3584,6 +3657,7 @@ function step(){
   else if(obj.kind==='tops')hint=objDist<1.3?PRESS+'加委託要的配料':'有人指定配料，先到右邊的<b>配料台</b>';
   else hint=objDist<obj.range?`${PRESS}把飲料交給 ${obj.name}`:`${planNo(obj)?`這趟還有 ${PLAN.length} 站：`:''}把<b>${DRINKS[obj.order].name}</b>送給 ${obj.name}（${Math.round(objDist)} 公尺）`;
   if(obj&&obj.kind==='opensign')hint=objDist<2.2?PRESS+'翻牌開店':(reqHint()||`準備中：想逛就逛，準備好了到咖啡店門口<b>翻牌開店</b>（${Math.round(objDist)} 公尺）`);
+  if(AUTO.on&&obj&&!DAY.over)hint=obj.kind==='tops'?'自動走：先去<b>配料台</b>':obj.kind==='machine'?`自動走：回<b>咖啡機</b>${PLAN.length?'補沖一杯':''}`:obj.order?`自動走：<b>${DRINKS[obj.order].name}</b>給 ${obj.name}（剩 ${PLAN.length} 站）`:hint;
   if(SCN.on)hint=SCN.mode==='press'?LIGHT.pressHint:SCN.lock>0?'……':`${PRESS}聽下一句`;
   if(hint!==lastHint){lastHint=hint;$('hint').innerHTML=hint;}
   marker.visible=label.visible=!!obj;
@@ -3593,8 +3667,8 @@ function step(){
   // 地面箭頭
   const showChev=obj&&objDist>2.6;
   if(showChev){const dx=(obj.ip.x-pos.x)/objDist,dz=(obj.ip.z-pos.z)/objDist,ang=Math.atan2(dx,dz);
-    chevs.forEach((c,i)=>{const d=1.4+i*1.1;if(d>objDist-1){c.visible=false;return;}c.visible=true;
-      const x=pos.x+dx*d,z=pos.z+dz*d;c.position.set(x,Math.max(heightAt(x,z),pos.y>1?pos.y:0)+0.08,z);c.rotation.y=ang;
+    chevs.forEach((c,i)=>{const d=1.4+i*1.1,q=AUTO.on?autoAt(d):[pos.x+dx*d,pos.z+dz*d,ang];if(d>objDist-1&&!AUTO.on||!q){c.visible=false;return;}c.visible=true;
+      const [x,z,ry]=q;c.position.set(x,(AUTO.on?heightAt(x,z):Math.max(heightAt(x,z),pos.y>1?pos.y:0))+0.08,z);c.rotation.y=ry;
       c.material.opacity=0.85*(1-i/6)*(0.6+0.4*Math.sin(time*6-i*0.9));});}
   else chevs.forEach(c=>c.visible=false);
   const ringAt=SCN.on?null:nearest||null;
@@ -3662,7 +3736,7 @@ function step(){
   renderer.autoClear=false;renderer.clearDepth();renderer.render(overlay,camera);renderer.autoClear=true;
   requestAnimationFrame(step);}
 document.fonts?.ready.then(()=>{NPCS.forEach(n=>n.bkey='redraw');labelTxt='';signs.forEach(s=>{s.m.material.map=textTex(...s.args);s.m.material.needsUpdate=true;});});
-window.__game={TRY,walk(x,z){target=new THREE.Vector3(x,0,z);targetIt=null;stuck=0;},MILK,MILKS,Milk,MILK_CAM,get MILKW(){return MILKW;},get PUFF(){return PUFF;},milkOpen,milkReady,milkWant,milkSync,milkTo,milkHint,BUD,BUDS,Bud,BUD_CAM,get BUDW(){return BUDW;},LGATE,budOpen,budReady,budWant,budSync,budTo,budHint,get WICK(){return WICK;},HUE,HUES,Hue,HUE_CAM,get HUEW(){return HUEW;},HGATE,hueOpen,hueReady,hueWant,hueSync,get NIB(){return NIB;},hueTo,OVEN,OVS,LAND,Oven,WIND,FGATE,ovenOpen,ovenSync,ovenWant,ovenReady,get RYE(){return RYE;},gapOf,SQ,inWall,canStand,onDeck,heightAt,OUT_SPOTS,IN_SPOTS,NIGHT_SPOTS,DEW_SPOTS,FETCH_SPOTS,ISL,ISLE,V,isleOpen,isleZone,LH,INR,BODY,get FX(){return fx;},P,LGT,SCN,LIGHT,get FARO(){return FARO;},LAMPS,Light,faroSync,lightWant,deckAt,set envT(v){envT=v;},setHearts(v){hearts=v;$('hearts').textContent=v;},HS,FURN,homeGuest,homeSleep,newDay,TUT,lineOf,CLOCK,showLook,MAIL,EASEL,DCAM,mailReady,view(p,d){pitch=p;dist=d;},get yaw(){return yaw;},set yaw(v){yaw=v;},VISIT,V,DOORS,TALK,enterRoom,leaveRoom,lookOf,Rooms,showDaySummary,interact,get nearest(){return nearest;},renderer,camera,bubbleLines,get NEWS(){return NEWS;},buy,decoNews,decoLine,wrapText,npcChat,npcOut,PLAN,openPlan,planState,handleSpecial,onSpecial,reqCredit,renderBook,PAIR_CD,openShop,OPEN_SIGN,REQS,EVENT,STATS,genReqs,triggerEvent,checkArrivals,residents,COL,ROUTES,NEWPATHS,TREES,DECK,pos,NPCS,tray,MACH,objective,UP,DAY,INV,ITEMS,CLOCK,NIGHT,startNight,newDay,setClock,applySeason,deliver,brew,TOPS};
+window.__game={TRY,AUTO,Walk,canPlan,autoStart,autoStop,autoToggle,autoCost,autoOk,SET,walk(x,z){target=new THREE.Vector3(x,0,z);targetIt=null;stuck=0;},MILK,MILKS,Milk,MILK_CAM,get MILKW(){return MILKW;},get PUFF(){return PUFF;},milkOpen,milkReady,milkWant,milkSync,milkTo,milkHint,BUD,BUDS,Bud,BUD_CAM,get BUDW(){return BUDW;},LGATE,budOpen,budReady,budWant,budSync,budTo,budHint,get WICK(){return WICK;},HUE,HUES,Hue,HUE_CAM,get HUEW(){return HUEW;},HGATE,hueOpen,hueReady,hueWant,hueSync,get NIB(){return NIB;},hueTo,OVEN,OVS,LAND,Oven,WIND,FGATE,ovenOpen,ovenSync,ovenWant,ovenReady,get RYE(){return RYE;},gapOf,SQ,inWall,canStand,onDeck,heightAt,OUT_SPOTS,IN_SPOTS,NIGHT_SPOTS,DEW_SPOTS,FETCH_SPOTS,ISL,ISLE,V,isleOpen,isleZone,LH,INR,BODY,get FX(){return fx;},P,LGT,SCN,LIGHT,get FARO(){return FARO;},LAMPS,Light,faroSync,lightWant,deckAt,set envT(v){envT=v;},setHearts(v){hearts=v;$('hearts').textContent=v;},HS,FURN,homeGuest,homeSleep,newDay,TUT,lineOf,CLOCK,showLook,MAIL,EASEL,DCAM,mailReady,view(p,d){pitch=p;dist=d;},get yaw(){return yaw;},set yaw(v){yaw=v;},VISIT,V,DOORS,TALK,enterRoom,leaveRoom,lookOf,Rooms,showDaySummary,interact,get nearest(){return nearest;},renderer,camera,bubbleLines,get NEWS(){return NEWS;},buy,decoNews,decoLine,wrapText,npcChat,npcOut,PLAN,openPlan,planState,handleSpecial,onSpecial,reqCredit,renderBook,PAIR_CD,openShop,OPEN_SIGN,REQS,EVENT,STATS,genReqs,triggerEvent,checkArrivals,residents,COL,ROUTES,NEWPATHS,TREES,DECK,pos,NPCS,tray,MACH,objective,UP,DAY,INV,ITEMS,CLOCK,NIGHT,startNight,newDay,setClock,applySeason,deliver,brew,TOPS};
 /* ---------- 試玩入口：選一段，直接上島（TRY 在程式最前面，文字與進度在 data.js 的 TRIAL） ---------- */
 function tryPanel(){$('tryText').textContent=TRY.D.text;$('tryParts').classList.remove('hidden');toggle('trial',true);}
 // 同一頁只開始一次；要換一段或重玩，就用乾淨的進度重新載入

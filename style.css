@@ -38,7 +38,7 @@ button:focus-visible{outline:3px solid var(--sage);outline-offset:2px}
 .wallet{font-size:14px;margin:0 0 4px}
 .sub{font-size:14px;margin:14px 0 2px;opacity:.75}
 .toprow{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line);padding:10px 0}
-.toprow .cup{box-shadow:none;padding-left:0;background:none}
+.toprow .cup{box-shadow:none;padding-left:0;background:none}.toprow small{margin-left:10px;font-size:13px;opacity:.75}
 .topbtns{display:flex;gap:6px;flex-wrap:wrap}
 .topbtns button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;font:inherit;font-size:14px;min-height:36px;color:var(--ink)}
 .topbtns button.on{background:var(--sage);color:#fff;border-color:var(--sage)}
@@ -119,7 +119,11 @@ kbd{display:inline-block;min-width:26px;padding:2px 7px;border:1px solid var(--l
 .planlist i{flex:none;width:30px;height:30px;border-radius:50%;border:2px dashed #c9b28c;display:grid;place-items:center;font:700 16px "Noto Sans TC",sans-serif}.planlist .on i{background:var(--sage);border:2px solid var(--sage);color:#fff}
 .planlist small{display:block;font-size:13px;opacity:.75}.planlist em{font-style:normal;font-weight:700;color:#b0563f}.planlist .dot{display:inline-block;width:13px;height:13px;border-radius:50%;vertical-align:-1px;margin-right:5px}
 .planlist .mv{display:flex;flex-direction:column;gap:4px;justify-content:center}.planlist .mv button{width:44px;flex:1;min-height:30px;border:1px solid var(--line);background:#fff;border-radius:10px;font-size:13px;color:var(--ink);cursor:pointer}.planlist .mv button:disabled{opacity:.3}
-#planGo{position:sticky;bottom:0;z-index:1}   /* 名單很長時，確認按鈕固定在面板底部 */
+.switch{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;margin:10px 0 12px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 14px;font:inherit;font-size:15px;color:var(--ink);cursor:pointer;min-height:56px}
+.switch.hidden{display:none}.switch small{display:block;font-size:13px;opacity:.75}.switch i{flex:none;width:48px;height:28px;border-radius:999px;background:#c9c3b4;position:relative;transition:background .15s}.switch i::after{content:'';position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .15s}
+.switch[aria-checked=true]{border-color:var(--sage)}.switch[aria-checked=true] i{background:var(--sage)}.switch[aria-checked=true] i::after{left:23px}
+.act.sub2.on{background:var(--sage);color:#fff}.act.sub2.on kbd{color:var(--ink)}
+#planGo,#topsGo{position:sticky;bottom:0;z-index:1}   /* 名單很長時，確認按鈕固定在面板底部 */
 /* 作客：進出門淡入淡出、屋裡先收起用不到的介面、看小物的視窗 */
 #fade{position:fixed;inset:0;background:#2b2a33;opacity:0;pointer-events:none;transition:opacity .38s;z-index:15}#fade.on{opacity:1;pointer-events:auto}
 .inroom .brand{color:#f3ead8}.inroom #map,.inroom .spirit,.inroom .trayhud,.inroom #phaseBtn,.inroom #edge{display:none!important}
@@ -168,6 +172,8 @@ body.touch #modelBtn{display:none}
   body.touch .mid{margin:0 auto 0 0;padding-bottom:4px;display:grid;grid-template-columns:1fr max-content;align-items:center;justify-items:start;max-width:min(330px,calc(100vw - 88px))}
   body.touch .mid .act{padding:10px 16px;text-wrap:balance}
   body.touch .mid #planBtn,body.touch .mid #visitBack,body.touch .mid #furnBtn{grid-column:2;padding:6px 14px}
+  /* 手機：「自動走」是右邊的圓按鈕，疊在「跳」「穿牆」上面 */
+  body.touch .mid #autoBtn{position:fixed;right:10px;bottom:calc(146px + env(safe-area-inset-bottom));width:58px;height:58px;min-height:58px;border-radius:50%;padding:0;justify-content:center;font-size:14px;text-align:center;line-height:1.25}
   body.touch #hint{grid-column:1/-1;font-size:13px;max-width:58vw;text-align:left}
   .brand b{white-space:nowrap}}
 body.touch #jumpBtn{display:inline-flex}
