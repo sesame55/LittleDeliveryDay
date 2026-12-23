@@ -4,35 +4,18 @@
 // 島就是燈塔的模型 landmark_lighthouse 放大 K 倍（草地、小屋、瞭望台都在裡面）；模型還沒載好就先用程式畫的。
 // 座標：燈塔在正中間 (0,0)，草地高度約 0；+z 是雲橋和小鎮那一側。兩個走得到的地方：zone＝'ground' 草地和雲橋、'top' 瞭望台。
 
+import * as Sky from './skyland.js';
+
 const K=2.1,G0=0.575,Y=v=>(v-G0)*K;           // Y：模型裡的高度 → 島上的高度
 export const TOP=Y(10.56)+0.06,RING=3.6;       // 瞭望台地板高度、走道中線的半徑
 const DR=5.15,NARROW=0.86;                      // 瞭望台平台的半徑（模型的走道太窄，站不下兩個人，所以另外做一圈大的）、大燈的玻璃屋收窄一點
 const EDGE=6.4*K,BRIDGE=[12.6,23],HOUSE=[3.2*K,-1.5*K];   // 草地半徑、雲橋走得到的範圍（z）、小屋位置
 const TOWN=[0,-5,78],TS=0.34;                  // 對面的迷你小鎮：位置、縮小幾倍
 
-export function build(T,H){const {rbox,cyl,sph,mesh,mat,canvasTex}=H;
-  const scene=new T.Scene(),over=new T.Scene(),col=[],spots=[],tick=[],wood=0xa9794f,woodD=0x7a5438,cream=0xf6efe2,gold=0xe7c46b;
-  const group=(p,x,y,z,ry=0)=>{const g=new T.Group();g.position.set(x,y,z);g.rotation.y=ry;p.add(g);return g;},flat=o=>{o.castShadow=false;return o;};
-  const rnd=(i=>()=>{i=(i*16807)%2147483647;return i/2147483647;})(77);   // 固定的亂數：每次進來都長一樣
-  const glowT=canvasTex(64,64,q=>{const r=q.createRadialGradient(32,32,0,32,32,31);r.addColorStop(0,'rgba(255,245,210,1)');r.addColorStop(0.35,'rgba(255,215,130,.55)');r.addColorStop(1,'rgba(255,215,130,0)');q.fillStyle=r;q.fillRect(0,0,64,64);});
-  const halo=(p,x,y,z,s)=>{const o=new T.Sprite(new T.SpriteMaterial({map:glowT,transparent:true,opacity:0,depthWrite:false,toneMapped:false,fog:false}));o.position.set(x,y,z);o.scale.setScalar(s);p.add(o);return o;};
-  const box=(x,z,hw,hd,h)=>col.push({x,z,hw,hd,h});
-  const spot=(id,g,ip,range,starY,zone='ground')=>{g.traverse(o=>{o.userData.spot=id;});const p=g.getWorldPosition(new T.Vector3());spots.push({id,zone,ip:new T.Vector3(ip[0],zone==='top'?TOP:0,ip[1]),range,star:new T.Vector3(p.x,starY,p.z)});};
-
-  /* ---------- 天空、光、雲海 ---------- */
-  scene.fog=new T.Fog(0xf3ece0,70,190);
-  const sky=new T.Mesh(new T.SphereGeometry(200,28,14),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,fog:false,uniforms:{top:{value:new T.Color(0xbcd3dc)},bot:{value:new T.Color(0xf3ece0)}},
-    vertexShader:'varying float h;void main(){h=normalize(position).y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:'uniform vec3 top;uniform vec3 bot;varying float h;void main(){gl_FragColor=vec4(mix(bot,top,smoothstep(-0.05,0.55,h)),1.);}'}));scene.add(sky);
-  const hemi=new T.HemisphereLight(0xfff6ea,0x8a9a84,1.35),sun=new T.DirectionalLight(0xfff0d6,2.4);sun.castShadow=true;sun.position.set(14,30,16);
-  Object.assign(sun.shadow.camera,{left:-17,right:17,top:20,bottom:-17,near:1,far:80});sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-0.0004;sun.shadow.normalBias=0.05;sun.shadow.radius=3;
-  const lampL=new T.PointLight(0xffd694,0,34,1.4);lampL.position.set(0,TOP+1.9,0);scene.add(hemi,sun,sun.target,lampL);
-  const starP=new Float32Array(360*3);for(let i=0;i<360;i++){const a=rnd()*6.283,y=0.08+rnd()*0.9,r=Math.sqrt(1-Math.min(0.98,y*y));starP.set([Math.cos(a)*r*170,y*170,Math.sin(a)*r*170],i*3);}
-  const stars=new T.Points(new T.BufferGeometry().setAttribute('position',new T.BufferAttribute(starP,3)),new T.PointsMaterial({color:0xfff6dd,size:1.5,sizeAttenuation:false,transparent:true,opacity:0,fog:false,depthWrite:false}));scene.add(stars);
-  const moon=new T.Mesh(new T.SphereGeometry(6,24,16),new T.MeshBasicMaterial({color:0xfff3d0,transparent:true,opacity:0,fog:false}));moon.position.set(-74,66,120);scene.add(moon);
-  const cloudM=new T.MeshStandardMaterial({color:0xffffff,roughness:1,emissive:0xffffff,emissiveIntensity:0.25}),puffG=new T.SphereGeometry(1,14,9),m4=new T.Matrix4(),q0=new T.Quaternion(),v1=new T.Vector3(),v2=new T.Vector3(),c1=new T.Color();
-  {const N=64,im=new T.InstancedMesh(puffG,cloudM,N);im.frustumCulled=false;scene.add(im);   // 腳下的雲海
-   for(let i=0;i<N;i++){const a=i*2.399,r=i<14?6+i*0.9:16+Math.sqrt((i-14)/50)*120,s=i<14?6.5:9+rnd()*9;im.setMatrixAt(i,m4.compose(v1.set(Math.cos(a)*r,-15-rnd()*3-(i<14?0:2),Math.sin(a)*r+(i<14?0:22)),q0,v2.set(s,s*0.34,s)));}}
+export function build(T,H){const {rbox,cyl,sph,mesh,mat,canvasTex}=H,B=Sky.open(T,H,{seed:77});
+  const {scene,over,col,spots,tick,wood,woodD,cream,gold,group,flat,rnd,halo,box,puffG,m4,q0,v1,v2,c1}=B;   // 天空、雲海這些每座島都有的，在 skyland.js
+  const spot=(id,g,ip,range,starY,zone='ground')=>B.spot(id,g,ip,range,starY,zone,zone==='top'?TOP:0);
+  const lampL=new T.PointLight(0xffd694,0,34,1.4);lampL.position.set(0,TOP+1.9,0);scene.add(lampL);
 
   /* ---------- 島：模型依位置分成幾塊，擋住鏡頭的那塊會先收起來（只留牆腳），像掀開蓋子的娃娃屋 ---------- */
   const isle=group(scene,0,-G0*K,0);isle.scale.setScalar(K);
@@ -136,9 +119,7 @@ export function build(T,H){const {rbox,cyl,sph,mesh,mat,canvasTex}=H;
    town.add(bx,rf,wn,tr);town.userData={wn,n:HS.length,dark:new T.Color(0x6e5a4a),warm:new T.Color(0xffe3a0)};
    const [fx,fz]=put(0,8.4);cyl(1.2,1.2,0.16,0xe8dcc0,fx,0,fz,town,24);flat(cyl(0.6,0.6,0.24,0x9cc8cc,fx,0.05,fz,town,20));const [dx,dz]=put(35.5,24.5);rbox(1.0,0.12,3.4,wood,dx,0,dz,town,0.03);town.userData.deck=halo(town,dx,1.1,dz-1.4,1);town.traverse(o=>{o.castShadow=false;o.receiveShadow=false;});}
   /* ---------- 雲橋：從島邊一路接到小鎮 ---------- */
-  {const N=40,im=new T.InstancedMesh(puffG,new T.MeshStandardMaterial({color:0xffffff,roughness:1,emissive:0xffeede,emissiveIntensity:0.34}),N*5),[dx,dz]=put(35.5,24.5),e=new T.Vector3(TOWN[0]+dx,TOWN[1]+0.2,TOWN[2]+dz-1.8);im.receiveShadow=true;im.frustumCulled=false;scene.add(im);
-   const L=[];for(let i=0;i<N;i++){const t=i<14?i*0.0135:0.18+(i-14)/(N-15)*0.82,u=Math.max(0,(t-0.18)/0.82);L.push([e.x*u*u,-0.62+(e.y+0.62)*u*u*(3-2*u),13.4+(e.z-13.4)*t,1-u*0.45]);}
-   tick.push((dt,t)=>{L.forEach(([x,y,z,k],i)=>[[0,0,1.05],[0.78,-0.06,0.74],[-0.78,-0.06,0.76],[0.36,-0.08,0.9],[-0.38,-0.1,0.88]].forEach(([a,b,r],j)=>{r*=k*(1+Math.sin(t*0.9+i*0.7+j)*0.03);im.setMatrixAt(i*5+j,m4.compose(v1.set(x+a*k,y+b+Math.sin(t*0.7+i*0.5)*0.05,z+(j%2)*0.3),q0,v2.set(r,r*0.55,r)));}));im.instanceMatrix.needsUpdate=true;});}
+  {const [dx,dz]=put(35.5,24.5);B.bridge(new T.Vector3(TOWN[0]+dx,TOWN[1]+0.2,TOWN[2]+dz-1.8),13.4);}
 
   let nightK=0;
   tick.push((dt,t,cam)=>{   // 大燈、光束、變淡、窗戶
@@ -160,10 +141,9 @@ export function build(T,H){const {rbox,cyl,sph,mesh,mat,canvasTex}=H;
     // 鏡頭和小泡中間有塔或小屋擋著，就讓它變淡
     see(cam,p,zone,talk){const near=(cx,cz)=>{const dx=cam.position.x-p.x,dz=cam.position.z-p.z,l=dx*dx+dz*dz||1,k=Math.max(0,Math.min(1,((cx-p.x)*dx+(cz-p.z)*dz)/l));return Math.hypot(p.x+dx*k-cx,p.z+dz*k-cz);},d=near(0,0);
       fade.tower.goal=fade.top.goal=zone==='ground'&&d<3.9?0:1;fade.roof.goal=zone==='top'?(talk||d<2.5?0:1):fade.tower.goal;fade.house.goal=zone==='ground'&&near(...HOUSE)<3.2?0:1;if(this.snap){this.snap=false;PARTS.forEach(k=>{fade[k].op=fade[k].goal;});}},
-    env(E,night,cloudNight){nightK=night;sun.color.copy(E.sun);sun.intensity=E.sunI*0.95;hemi.intensity=E.hemiI*(1+night*0.25);sky.material.uniforms.top.value.copy(E.top);sky.material.uniforms.bot.value.copy(E.bot);scene.fog.color.copy(E.bot);
-      stars.visible=moon.visible=night>0.02;stars.material.opacity=night;moon.material.opacity=night;cloudM.color.setHex(0xffffff).lerp(cloudNight,night);cloudM.emissiveIntensity=0.25*(1-night);lampM.emissiveIntensity=0.5+night*1.6;halos.forEach(o=>{o.material.opacity=night*0.55;});glowM.forEach(m=>{m.emissiveIntensity=0.35+night*1.5;});},
+    env(E,night,cloudNight){nightK=night;B.env(E,night,cloudNight);lampM.emissiveIntensity=0.5+night*1.6;halos.forEach(o=>{o.material.opacity=night*0.55;});glowM.forEach(m=>{m.emissiveIntensity=0.35+night*1.5;});},
     season(se){topM.color.setHex(se.grass);flowers.visible=se.flowers!==false;},
-    quality(s){if(sun.shadow.mapSize.x===s)return;sun.shadow.mapSize.set(s,s);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}},
+    quality:B.quality,
     dress(){}};}
 
 /* ---------- 望遠鏡裡看到的小鎮（查看視窗用；s＝visitState：晚上、搬來的居民、買過的裝飾） ---------- */

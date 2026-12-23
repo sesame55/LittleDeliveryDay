@@ -142,6 +142,11 @@ export const CAFE_INSIDE = {
 export const FARO = { files: ['char_player_mochi'], hz: 1.18, r: 0.62, hat: [0, 0, 0, 1], beard: [0, 1.03, 0.86], scale: 1.05,
   clips: { idle: 'Idle', walk: 'Float', happy: 'Happy', wave: 'Wave' } };
 
+/* ---------- Rye（Pip 的師傅，住在烤爐島，不是客人） ---------- */
+// 用戴廚師帽的麻糬版 Pip 換色、拉高帽子（程式在 oven.js 的 dressRye），再加上捲捲的大鬍子。設定的意思和 FARO 一樣
+export const RYE = { files: ['char_pip_mochi'], hz: 1.16, r: 0.6, beard: [0, 1.11, 0.86], scale: 1.12,
+  clips: { idle: 'Pip_Idle', happy: 'Pip_Happy', wave: 'Pip_Wave', busy: 'Pip_Knead' } };
+
 /* ---------- 裝飾 ---------- */
 export const DECO = {
   stringLights: { file: 'deco_string_lights', length: 10 },                 // 模型是沿 +x 長 10 m 的一段，依每段長度拉長
