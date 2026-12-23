@@ -1429,7 +1429,8 @@ sign([_t('配料')],192,80,'#f4ecdc','#5b4a3a',46,0.5,0.21,2.7,1.48,-7.36,0,cafe
 NPCS.forEach(n=>{n.kind='npc';n.range=3.25-gapOf('player',n.id);n.top=new THREE.Vector3(n.pos[0],n.pos[1]+5,n.pos[2]);});
 
 /* ---------- 開店牌：早上「準備中」，翻牌才開店 ---------- */
-const OPEN_SIGN={kind:'opensign',name:_t('開店牌'),range:1.8,ip:new THREE.Vector3(2.5,0,-1.4),top:new THREE.Vector3(2.5,3.2,-2.2)};
+// 牌子旁邊有人擋著時，站遠一點也搆得到
+const OPEN_SIGN={kind:'opensign',name:_t('開店牌'),get range(){return NPCS.some(n=>npcOut(n)&&Math.hypot(n.pos[0]-this.ip.x,n.pos[2]-this.ip.z)<2.8)?3.6:2.4;},ip:new THREE.Vector3(2.5,0,-1.4),top:new THREE.Vector3(2.5,3.2,-2.2)};
 const signG=new THREE.Group();signG.position.set(2.5,0,-2.2);scene.add(signG);
 {cyl(0.07,0.08,1.55,C.woodD,0,0,0,signG,10);rbox(0.5,0.12,0.5,C.stoneD,0,0,0,signG,0.04);
  const board=new THREE.Group();board.position.set(0,1.35,0);signG.add(board);OPEN_SIGN.board=board;
@@ -3559,6 +3560,12 @@ function doorCam(dt){const D=VISIT.id?DOORS[VISIT.id]:null,far=o=>Math.hypot(o.i
 
 const _fv=new THREE.Vector3(),_ft=new THREE.Vector3(),_fray=new THREE.Ray();
 /* ---------- 主迴圈 ---------- */
+// 同時站在好幾樣東西旁邊時，按互動鍵先做哪一個（數字小的先，一樣就選近的）：
+// 還沒開店的牌子一定最先，不然門口人多時會一直打招呼、開不了店；單純打招呼的居民和看畫排在有事要做的後面
+const JUST_LOOK=new Set(['easel','faro']);
+function hasBiz(n){return n.state==='arriving'||!!n.order&&tray.some(c=>c.d===n.order)||!!CARRY&&CARRY.target===n.id||EVENT.kind==='smoke'&&!EVENT.done&&n.id==='pip'||!n.order&&!!lightWant(n.id)||
+  REQS.some(r=>!r.done&&(r.type==='letter'?r.stage===0?n.id==='pom':r.stage===1&&n.id===r.to:r.who===n.id&&(r.type==='fetch'?r.got>=r.need:r.type==='visit'?r.seen:r.type==='multi'&&r.parts.every(q=>q.got>=q.need))));}
+function actRank(it){return it===OPEN_SIGN?0:it.kind==='npc'?(hasBiz(it)?1:2):it===FARO&&LGT.s===4?1:JUST_LOOK.has(it.kind)?2:1;}
 const R=0.5;let nearest=null,lastAct='',lastHint='';
 function collide(p,list=COL,rr=R){for(const b of list){if(p.y>=b.h)continue;const dx=p.x-b.x,dz=p.z-b.z,ox=b.hw+rr-Math.abs(dx),oz=b.hd+rr-Math.abs(dz);
   if(ox>0&&oz>0){if(ox<oz)p.x+=Math.sign(dx||1)*ox;else p.z+=Math.sign(dz||1)*oz;}}}
@@ -3615,7 +3622,7 @@ function step(){
   const rr=Math.hypot(pos.x,pos.z);if(rr>WALK_R&&!onDeck(pos.x,pos.z)){if(Math.hypot(prev.x,prev.z)<=WALK_R||onDeck(prev.x,prev.z)){pos.x=prev.x;pos.z=prev.z;}else{pos.x*=WALK_R/rr;pos.z*=WALK_R/rr;}}
   if(heightAt(pos.x,pos.z)>pos.y+0.55){pos.x=prev.x;pos.z=prev.z;}
   squeezeStep(dt,moving?speed*moveK*dt:0);
-  if(target&&moving){if(prev.distanceTo(pos)<0.01)stuck+=dt;else stuck=0;if(stuck>0.5){target=null;targetIt=null;toast(_t('這條路走不過去，換個方向試試'));}}
+  if(target&&moving){if(prev.distanceTo(pos)<0.01)stuck+=dt;else stuck=0;if(stuck>0.5){const it=targetIt;target=null;targetIt=null;if(it&&it===nearest)interact(it);else toast(_t('這條路走不過去，換個方向試試'));}}   // 有人擋著走不到正前方，但已經搆得到：直接互動
   const gH=heightAt(pos.x,pos.z);const was=onGround;
   vy-=18*dt;pos.y+=vy*dt;
   if(pos.y<=gH||(onGround&&vy<=0&&pos.y-gH<0.35)){if(!was&&vy<-4)squash=1;pos.y=gH;vy=0;onGround=true;}else onGround=false;
@@ -3657,10 +3664,10 @@ function step(){
     n.head.rotation.y+=(want-n.head.rotation.y)*Math.min(1,dt*5);
     drawBubble(n);n.bubble.position.set(n.pos[0],n.pos[1]+3.6+Math.sin(time*2.5)*0.08,n.pos[2]);}
 
-  nearest=null;let best=1e9;
+  nearest=null;let best=1e9,bestR=9;
   for(const it of INTER){if(it.kind==='npc'&&!npcOut(it))continue;if(it.kind==='door'&&it.id!==VISIT.id||it.on===false)continue;if(it.kind==='opensign'&&(DAY.open||NIGHT.on))continue;let d=Math.hypot(it.ip.x-pos.x,it.ip.z-pos.z);if(d>=it.range||Math.abs(it.ip.y-pos.y)>=1.2)continue;
     if(it.pos){const x=it.pos[0]-pos.x,z=it.pos[2]-pos.z;d+=0.3*(1-(Math.sin(facing)*x+Math.cos(facing)*z)/(Math.hypot(x,z)||1));}   // 同時站在兩個人旁邊時，選面向的那一位
-    if(d<best){best=d;nearest=it;}}
+    const rk=actRank(it);if(rk<bestR||rk===bestR&&d<best){best=d;bestR=rk;nearest=it;}}
   if(SCN.on)nearest=SCN;
   let act='';
   if(nearest){if(nearest===SCN)act=scnAct();else if(nearest.act)act=nearest===EASEL&&!$('look').classList.contains('hidden')?_t('看好了'):nearest.act;else if(nearest.kind==='opensign')act=_t('翻牌開店');else if(nearest.kind==='machine'){const n=Math.min(needed().length,cap-tray.length);act=n?_t`沖煮 ${n} 杯`:trayStuck()?_t('喝掉一杯，重新沖煮'):_t('看看咖啡機');}
