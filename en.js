@@ -18,6 +18,12 @@ export const TEXT={
 '夜':'Night','清晨':'Dawn','上午':'Morning','午後':'Afternoon','黃昏':'Dusk',
 '春天的信，總是比較香。':'Letters always smell sweeter in spring.','我要做花瓣可頌！':'I\'m going to make petal croissants!','……粉紅的流星。':'...A pink shooting star.',
 
+// ---- 點心 ----
+'可頌':'Croissant','檸檬塔':'Lemon tart','星星餅乾':'Star cookie','蜂蜜蛋糕':'Honey cake','甜甜圈':'Donut','布丁':'Pudding',
+'蜂蜜蛋糕啊。今天是好日子。':'Honey cake. It\'s a good day, then.','鬆鬆軟軟的，慢慢吃最好。':'Soft and fluffy. Best eaten slowly.','酸酸的。眼睛都亮了。':'So tart. That opened my eyes.','咬一口星星，喀滋一聲。':'One bite of a star. Crunch.','中間的洞，鴿子看得到我。':'The pigeons can see me through the hole.','它抖得比我還厲害。':'It wobbles even more than I do.',
+'檸檬塔！我可以吃十個！':'Lemon tart! I could eat ten!','酸酸甜甜！眼睛會瞇起來！':'Sweet and sour! It makes me squint!','星星的角，一個都沒斷！':'Not one star point broke!','切得好直！不是我切的！':'What a straight cut! Wasn\'t me!','我把洞烤得好圓！你看！':'I baked the hole so round! Look!','它在抖！是不是怕我！':'It\'s shaking! Is it scared of me?!',
+'星星。……可以吃的。':'A star. ...One you can eat.','……這顆，我認得。':'...I know this one.','像彎彎的月亮。':'Like a crescent moon.','酸的。……像流星掉下來。':'Sour. ...Like a falling star.','跟星星的光，同一個顏色。':'The same color as starlight.','土星的環。……好吃。':'Saturn\'s ring. ...Tasty.','……不要晃。它會醒。':'...Don\'t shake it. It\'ll wake up.',
+
 // ---- 客人的喜好線索 ----
 '「如果奶泡多到像一朵雲就好了…」':'"If only the foam were piled up like a cloud..."',
 '「要是聞起來有一點香料味就更好了。」':'"It\'d be even better if it smelled a little spicy!"',
@@ -132,24 +138,24 @@ export const TEXT={
 '這些暫時沒人要，小泡先喝掉一杯{0}，騰出位子':a=>`Nobody wants these right now. Bubble drank one ${low(a)} to make room`,'托盤滿了':'The tray is full','托盤滿了，先送一些出去':'The tray is full. Deliver a few first','先沖好的已經夠了，去翻牌開店吧':'That\'s plenty for now. Go flip the sign!',
 '先沖好了：':'Brewed ahead: ','。開店後客人點到就能直接送（放太久會變涼）':'. Deliver them as soon as someone orders','托盤上的飲料已經夠送了':'You already have enough drinks','今天的訂單都送完了':'All of today\'s orders are done','現在沒有人點單，四處逛逛吧':'No orders right now. Have a look around','沖好了：':'Brewed: ','想加配料，可以去右邊的配料台':'For toppings, try the topping bar on the right','托盤是空的，先沖飲料再來加配料':'The tray is empty. Brew something first',
 '<small>給 {0}{1}</small>':'<small>for {0}{1}</small>','・委託要加':': add ','・最愛':': loves ','{0}：最愛{1}':(a,b)=>`${a} loves ${low(b)}`,'{0}：{1}':'{0}: {1}','<li>還不知道大家的喜好。送咖啡時多注意客人說的話。</li>':'<li>Nothing yet. Listen closely to what your guests say.</li>',
-'在小店買「點心櫃」就能拿點心':'Buy the Pastry case in the shop to carry treats','點心已經拿滿了':'You can\'t carry any more pastries','點心已經拿滿了。想多拿，可以到小店升級點心櫃':'You can\'t carry any more pastries. Upgrade the Pastry case in the shop to take more','拿了點心（{0}/{1}）':'Pastries packed ({0}/{1})','點心櫃':'Pastry case',
+'在小店買「點心櫃」就能拿點心':'Buy the Pastry case in the shop to carry treats','拿了{0}（{1}/{2}）':'Packed: {0} ({1}/{2})','想換口味的話，在甜點櫃再按一次':'To swap flavors, use the pastry case again','每送一杯會配一個點心。送到最愛的那一種，會多拿愛心。':'Every cup comes with a pastry. Bring someone their favorite for an extra heart.','幫我配好':'Choose for me','<small>{0} 最愛</small>':'<small>{0}\'s favorite</small>','少拿一個{0}':a=>`One less ${low(a)}`,'多拿一個{0}':a=>`One more ${low(a)}`,'拿好了（{0}/{1}）':'Done ({0}/{1})','把點心櫃再升一級，就有{0}。':a=>`Upgrade the Pastry case once more to unlock: ${low(a)}.`,'甜點櫃有新口味：':'New in the pastry case: ','點心櫃':'Pastry case',
 
 // ---- 送飲料 ----
 '托盤上沒有{0}，先回咖啡機沖一杯':a=>`No ${low(a)} on the tray. Go back and brew one first`,'這杯原本要留給 {0}，記得再沖一杯':'That cup was meant for {0}. Remember to brew another',
-'一趟第 {0} 杯 +{1}':(a,b)=>`cup ${a} of this trip +${b}`,'最愛的{0} +2':a=>`favorite: ${low(a)} +2`,'季節配料 +1':'seasonal topping +1','點心 +{0}':'pastry +{0}','彩虹 +1':'rainbow +1','生日 ×2':'birthday ×2','委託 +{0}':'request +{0}',
+'一趟第 {0} 杯 +{1}':(a,b)=>`cup ${a} of this trip +${b}`,'最愛的{0} +2':a=>`favorite: ${low(a)} +2`,'季節配料 +1':'seasonal topping +1','點心 +{0}':'pastry +{0}','最愛的{0} +{1}':(a,b)=>`favorite: ${low(a)} +${b}`,'{0} 眼睛瞇起來了！原來最愛吃{1}':(a,b)=>`${a} is beaming! The favorite pastry is ${low(b)}`,'彩虹 +1':'rainbow +1','生日 ×2':'birthday ×2','委託 +{0}':'request +{0}',
 '委託完成：{0}':'Request done: {0}','委託完成：{0}　+{1} ♥':'Request done: {0}  +{1} ♥','今天的委託都完成了！':'All of today\'s requests are done!','{0}也不錯。':a=>`${a} is nice too.`,'{0} 收到了！ +{1} ♥':'Delivered to {0}! +{1} ♥','{0} 眼睛發亮了！原來最愛{1}':(a,b)=>`${a}'s eyes lit up! The favorite is ${low(b)}`,'{0} 好像喜歡什麼配料……記在咖啡簿裡了':'{0} seems to have a favorite topping... Noted in the journal','咖啡簿新增一頁：{0}':'New journal page: {0}','這趟安排的都送完了！':'Every stop on your plan is done!',
 '委託＋':'Request: ','最愛＋':'Loves: ','{0}＋{1}':'{0} + {1}','有話想說':'Can we talk?',
 
 // ---- 咖啡簿 ----
 '<li class="lock">送到第 {0} 杯解鎖</li>':n=>`<li class="lock">Unlocks at ${num(n,'cup')}</li>`,'<li class="lock">完成 {0} 次委託解鎖</li>':n=>`<li class="lock">Unlocks at ${num(n,'request')}</li>`,
-'最愛：{0}':a=>`Loves ${low(a)}`,'喜好線索：{0}':'Hint: {0}','喜好：？？？':'Favorite: ???',
-'<div class="page who"><b>{0}</b><small>已送 {1} 杯 · 生日：{2}季第 {3} 天</small><div class="like">{4}</div><h3>小故事</h3><ul>{5}</ul></div>':(a,b,c,d,e,f)=>`<div class="page who"><b>${a}</b><small>${num(b,'cup')} · Birthday: ${c}, day ${d}</small><div class="like">${e}</div><h3>Stories</h3><ul>${f}</ul></div>`,
+'最愛：{0}':a=>`Loves ${low(a)}`,'最愛的點心：{0}':a=>`Favorite pastry: ${low(a)}`,'最愛的點心：？？？':'Favorite pastry: ???','喜好線索：{0}':'Hint: {0}','喜好：？？？':'Favorite: ???',
+'<div class="page who"><b>{0}</b><small>已送 {1} 杯 · 生日：{2}季第 {3} 天</small><div class="like">{4}</div><div class="like">{5}</div><h3>小故事</h3><ul>{6}</ul></div>':(a,b,c,d,e,f,g)=>`<div class="page who"><b>${a}</b><small>${num(b,'cup')} · Birthday: ${c}, day ${d}</small><div class="like">${e}</div><div class="like">${f}</div><h3>Stories</h3><ul>${g}</ul></div>`,
 '<div class="page who"><h3>委託的小故事</h3><small class="req">已完成 {0} 次委託</small><ul>{1}</ul>{2}</div>':(a,b,c)=>`<div class="page who"><h3>Request stories</h3><small class="req">${num(a,'request')} done</small><ul>${b}</ul>${c}</div>`,
 '咖啡簿多了一頁：{0} 的委託小故事':'New journal page: a request story with {0}',
 
 // ---- 小店 ----
 '小鎮裝飾':'For the town','用收集物換裝飾':'Trade your finds','夜晚裝飾（用夜間營業撿到的流星屑換）':'For the night (stardust is found on night shifts)',
-'大托盤':'Bigger tray','托盤多放 1 杯':'Carry 1 more cup','輕飄飄':'Light as air','移動速度變快':'Move faster','靈力瓶':'Spirit bottle','穿牆可以撐更久':'Phase through walls for longer','從甜點櫃拿點心，順手送給客人。每升一級多拿 1 個':'Take pastries from the case to go with your deliveries. Each level adds 1 more','收集袋':'Gathering bag','每天鎮上多出現 4 個收集物':'4 more little finds around town every day','咖啡店燈串':'Café string lights','店裡掛上彩色燈泡，每天打烊多拿 3 ♥':'Colored bulbs for the café. 3 extra ♥ at closing time',
+'大托盤':'Bigger tray','托盤多放 1 杯':'Carry 1 more cup','輕飄飄':'Light as air','移動速度變快':'Move faster','靈力瓶':'Spirit bottle','穿牆可以撐更久':'Phase through walls for longer','從甜點櫃拿點心，順手送給客人。每升一級多拿 1 個，也多一種口味':'Take pastries from the case to go with your deliveries. Each level adds 1 more','收集袋':'Gathering bag','每天鎮上多出現 4 個收集物':'4 more little finds around town every day','咖啡店燈串':'Café string lights','店裡掛上彩色燈泡，每天打烊多拿 3 ♥':'Colored bulbs for the café. 3 extra ♥ at closing time',
 '四季花圃':'Flower boxes','咖啡店門口的木頭花箱，花會跟著季節換；第二級加到廣場旁':'Wooden planters by the café door that change with the seasons. Level 2 adds more by the square','廣場彩旗':'Bunting','從咖啡店屋簷一路拉到噴泉廣場':'Strung from the café roof to the fountain square','露天座位':'Outdoor seating','廣場西邊的陽傘和小圓桌':'Parasols and little tables west of the square','花花鞦韆':'Flower swing','麵包店後面的草地，靠近會盪得比較高':'On the grass behind the bakery. It swings higher when you come near','熱氣球':'Hot-air balloon','繫在麵包店旁邊，慢慢地浮上浮下':'Tied up beside the bakery, slowly bobbing up and down',
 '落葉花環':'Leaf wreath','掛在咖啡店門口':'Hangs by the café door','羽毛風鈴':'Feather chime','掛在門口，風吹會輕輕搖':'Sways by the door in the breeze','星光石燈':'Starlight lamps','讓噴泉廣場亮起來':'Light up the fountain square','月亮燈':'Moon lamp','廣場長椅旁的一枚月亮':'A small moon beside the bench in the square','星星小路':'Starry path','往觀景台的小路兩旁，插上星星燈':'Star lights along the path to the lookout','螢火蟲':'Fireflies','傍晚以後，花田、池塘和噴泉邊會有點點微光':'Tiny glows by the flowers, pond and fountain after dusk','許願樹':'Wishing tree','廣場南邊，掛滿星星和願望紙條的樹':'A tree south of the square, hung with stars and wishes',
 '你有 <b>{0}</b> ♥ · 落葉 {1} · 羽毛 {2} · 發光石 {3} · 流星屑 {4}':'You have <b>{0}</b> ♥ · Leaves {1} · Feathers {2} · Glowstones {3} · Stardust {4}','<span class="lv">已擁有</span>':'<span class="lv">Owned</span>','已完成':'Done','買到了：{0}':'You got it: {0}','撿到{0}（{1}）':(a,b)=>`Found something! ${a}: ${b}`,
@@ -170,7 +176,7 @@ export const TEXT={
 '雲鳥':'cloud bird','一隻雲鳥停在咖啡店門口':'A cloud bird has landed by the café door','雲鳥蹭了蹭你，留下兩根羽毛飛走了（羽毛 +2）':'The cloud bird nuzzled you, left two feathers and flew off (feathers +2)','撿起了{0}，拿去還給 {1}':'You picked up the {0}. Take it back to {1}','{0}還給 {1} 了！ +3 ♥':'{1} has the {0} back! +3 ♥',
 
 // ---- 下方的按鈕和提示 ----
-'翻牌開店':'Flip the sign','沖煮 {0} 杯':n=>`Brew ${num(n,'cup')}`,'喝掉一杯，重新沖煮':'Drink one and brew again','看看咖啡機':'Check the coffee machine','加配料':'Add toppings','拿點心':'Take pastries',
+'翻牌開店':'Flip the sign','沖煮 {0} 杯':n=>`Brew ${num(n,'cup')}`,'喝掉一杯，重新沖煮':'Drink one and brew again','看看咖啡機':'Check the coffee machine','加配料':'Add toppings','拿點心':'Take pastries','換點心':'Swap pastries',
 '把{0}交給 {1}':(a,b)=>`Give ${b} the ${low(a)}`,'{0} 想要{1}':(a,b)=>`${a} wants a ${low(b)}`,'和 {0} 打招呼':'Say hello to {0}','{0}・{1}':'{0} · {1}',
 '點<b>綠色按鈕</b>':'Tap the <b>green button</b>: ','按 <b>E</b> ':'Press <b>E</b>: ','沖煮飲料':'Brew the drinks','加委託要的配料':'Add the requested topping','有人指定配料，先到右邊的<b>配料台</b>':'Someone asked for a topping. Try the <b>topping bar</b> on the right',
 '今天的訂單都送完了，準備打烊':'All of today\'s orders are done. Time to close up','托盤上的飲料暫時沒人點，等等看':'Nobody wants these drinks yet. Give it a moment','今天還有 {0} 張訂單會來，四處逛逛、撿點東西吧':n=>`${num(n,'more order')} to come today. Have a look around`,
