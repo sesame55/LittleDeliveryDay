@@ -90,15 +90,8 @@ export function build(T,H){const {rbox,cyl,sph,mesh,mat,canvasTex}=H,B=Sky.open(
   const beam=group(scene,0,TOP+1.34,0),beamM=new T.MeshBasicMaterial({color:0xffdf9a,transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,fog:false});[1,-1].forEach(s=>{const b=new T.Mesh(new T.CylinderGeometry(3.4,0.35,46,20,1,true),beamM);b.rotation.z=-s*Math.PI/2;b.position.x=s*24;beam.add(b);});
 
   /* ---------- 小雲：睡在大燈上，醒了會跟著小泡 ---------- */
-  const cloud={g:group(scene,0,TOP+2.12,0),mode:'sleep',goal:new T.Vector3(0,TOP+2.12,0),k:0,say:''},cM=new T.MeshStandardMaterial({color:0xffffff,roughness:1,emissive:0xfff4e4,emissiveIntensity:0.32});
-  const cb=group(cloud.g,0,0,0);[[0,0,0,0.4],[0.38,-0.08,0,0.29],[-0.38,-0.08,0,0.29],[0.19,0.2,-0.04,0.28],[-0.2,0.18,-0.04,0.26],[0,-0.12,0.1,0.32],[0.6,-0.14,-0.02,0.17],[-0.6,-0.14,-0.02,0.17]].forEach(([x,y,z,r])=>flat(sph(r,cM,x,y,z,cb,18)));
-  const fc=document.createElement('canvas');fc.width=160;fc.height=100;const fT=new T.CanvasTexture(fc);fT.colorSpace=T.SRGBColorSpace;let fk='';
-  const fp=new T.Mesh(new T.PlaneGeometry(0.72,0.45),new T.MeshBasicMaterial({map:fT,transparent:true,depthWrite:false,toneMapped:false}));fp.position.set(0,-0.02,0.44);fp.renderOrder=2;cb.add(fp);
-  // 表情：sleep 睡著、yawn 打呵欠、open 睜開眼、happy 瞇瞇眼
-  function face(k){if(k===fk)return;fk=k;const q=fc.getContext('2d');q.clearRect(0,0,160,100);q.fillStyle='rgba(244,150,150,.45)';[34,126].forEach(x=>{q.beginPath();q.ellipse(x,62,12,7,0,0,7);q.fill();});q.strokeStyle=q.fillStyle='#5c6680';q.lineWidth=6;q.lineCap='round';
-    [54,106].forEach(x=>{q.beginPath();if(k==='open'){q.ellipse(x,44,7,9,0,0,7);q.fill();}else{if(k==='happy')q.arc(x,50,9,Math.PI*1.15,Math.PI*1.85);else q.arc(x,38,9,Math.PI*0.15,Math.PI*0.85);q.stroke();}});
-    q.beginPath();if(k==='yawn'){q.ellipse(80,68,11,14,0,0,7);q.fill();}else{q.lineWidth=5;q.arc(80,k==='sleep'?64:58,k==='sleep'?4:8,Math.PI*0.15,Math.PI*0.85);q.stroke();}fT.needsUpdate=true;}
-  face('sleep');cb.traverse(o=>{o.userData.spot='lamp';});
+  const PF=Sky.puff(T,H,scene),cloud={g:PF.g,mode:'sleep',goal:new T.Vector3(0,TOP+2.12,0),k:0,say:''},cb=PF.body,face=PF.face;cloud.g.position.copy(cloud.goal);   // 長相和表情在 skyland.js 的 puff
+  cb.traverse(o=>{o.userData.spot='lamp';});
   const zz=new T.Sprite(new T.SpriteMaterial({map:canvasTex(96,64,q=>{q.fillStyle='#7f8bb0';q.font='700 40px "Noto Sans TC",sans-serif';q.textAlign='center';q.textBaseline='middle';q.strokeStyle='#fffaf0';q.lineWidth=7;q.strokeText('Zz',48,34);q.fillText('Zz',48,34);}),transparent:true,depthTest:false,depthWrite:false,toneMapped:false}));zz.scale.set(0.8,0.53,1);over.add(zz);
   tick.push((dt,t,cam)=>{const c=cloud,g=c.g,sl=c.mode==='sleep';c.k+=dt;
     if(sl)c.goal.set(0,TOP+2.12,0);g.position.lerp(v1.copy(c.goal).setY(c.goal.y+(sl?0:Math.sin(t*1.6)*0.09)),Math.min(1,dt*(sl?4:c.mode==='yawn'?1.6:2.6)));

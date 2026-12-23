@@ -1,5 +1,5 @@
 // 小小送貨日：走過雲橋去的小島共用的部分——天空、光線、腳下的雲海、雲橋、日夜變化，還有把小零件合成一塊的工具。
-// 燈塔島（isle.js）、烤爐島（oven.js）、三色島（hue.js）都從這裡開始蓋；小鎮這一側的雲橋入口 gate 也在這裡。之後的新島可以直接用。
+// 燈塔島（isle.js）、烤爐島（oven.js）、三色島（hue.js）、燈芽島（bud.js）、奶泡雲（milk.js，沒有雲橋，坐小雲去）都從這裡開始蓋；小鎮這一側的雲橋入口 gate 也在這裡。之後的新島可以直接用。
 
 // 一座空的小島世界。o.seed＝固定的亂數（每次進來都長一樣）、o.span＝太陽照影子的範圍、o.puff＝島邊那圈雲離中心多遠
 export function open(T,H,o={}){const {canvasTex}=H,span=o.span||17;
@@ -58,6 +58,17 @@ export function fader(T,g){const own=new Map(),L=[],keep=[];g.traverse(o=>{if(!o
     let m=own.get(o.material);if(!m){m=o.material.clone();m.onBeforeCompile=o.material.onBeforeCompile;own.set(o.material,m);L.push({m,op:m.opacity,tr:m.transparent});}o.material=m;});
   const F={g,op:1,goal:1,mats:L,tick(dt,snap){F.op=snap||Math.abs(F.op-F.goal)<0.01?F.goal:F.op+(F.goal-F.op)*Math.min(1,dt*6);g.visible=F.op>0;for(const o of keep)o.visible=F.op>0.9;
     for(const e of L){const tr=e.tr||F.op<0.99;if(e.m.transparent!==tr){e.m.transparent=tr;e.m.needsUpdate=true;}e.m.opacity=e.op*F.op;if(!e.tr)e.m.depthWrite=F.op>0.5;}}};return F;}
+
+/* ---------- 小雲：住在燈塔島的那朵，也會載小泡去奶泡雲 ----------
+   g＝整朵、body＝一起變形的部分、face(k)＝表情：sleep 睡著、yawn 打呵欠、open 睜開眼、happy 瞇瞇眼 */
+export function puff(T,H,p){const {sph}=H,g=new T.Group(),body=new T.Group(),m=new T.MeshStandardMaterial({color:0xffffff,roughness:1,emissive:0xfff4e4,emissiveIntensity:0.32});p.add(g);g.add(body);
+  [[0,0,0,0.4],[0.38,-0.08,0,0.29],[-0.38,-0.08,0,0.29],[0.19,0.2,-0.04,0.28],[-0.2,0.18,-0.04,0.26],[0,-0.12,0.1,0.32],[0.6,-0.14,-0.02,0.17],[-0.6,-0.14,-0.02,0.17]].forEach(([x,y,z,r])=>{sph(r,m,x,y,z,body,18).castShadow=false;});
+  const c=document.createElement('canvas');c.width=160;c.height=100;const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;let key='';
+  const f=new T.Mesh(new T.PlaneGeometry(0.72,0.45),new T.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,toneMapped:false}));f.position.set(0,-0.02,0.44);f.renderOrder=2;body.add(f);
+  function face(k){if(k===key)return;key=k;const q=c.getContext('2d');q.clearRect(0,0,160,100);q.fillStyle='rgba(244,150,150,.45)';[34,126].forEach(x=>{q.beginPath();q.ellipse(x,62,12,7,0,0,7);q.fill();});q.strokeStyle=q.fillStyle='#5c6680';q.lineWidth=6;q.lineCap='round';
+    [54,106].forEach(x=>{q.beginPath();if(k==='open'){q.ellipse(x,44,7,9,0,0,7);q.fill();}else{if(k==='happy')q.arc(x,50,9,Math.PI*1.15,Math.PI*1.85);else q.arc(x,38,9,Math.PI*0.15,Math.PI*0.85);q.stroke();}});
+    q.beginPath();if(k==='yawn'){q.ellipse(80,68,11,14,0,0,7);q.fill();}else{q.lineWidth=5;q.arc(80,k==='sleep'?64:58,k==='sleep'?4:8,Math.PI*0.15,Math.PI*0.85);q.stroke();}t.needsUpdate=true;}
+  face('sleep');return {g,body,mat:m,face};}
 
 /* ---------- 遠方的迷你小鎮和燈塔（從小島看回去） ---------- */
 export function farTown(H,g){const {rbox,cyl,sph,mat}=H;cyl(12.6,12.2,0.8,0xa9c48a,0,-0.8,0,g,36);cyl(12.1,3,7.5,0xb89a78,0,-8.3,0,g,20);
