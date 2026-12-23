@@ -155,7 +155,7 @@ export function build(T,H){const {rbox,cyl,sph,mesh,mat,canvasTex}=H,B=Sky.open(
   B.bridge(new T.Vector3(3,-4.6,88),15.5);
 
   /* ---------- 遠方：小鎮和燈塔 ---------- */
-  {const g=group(scene,4,-5,96);farTown(H,g);const m=new Set(Sky.bake(T,g));g.traverse(o=>{o.castShadow=o.receiveShadow=false;});void m;}
+  {const g=group(scene,4,-5,96);Sky.farTown(H,g);Sky.bake(T,g);g.traverse(o=>{o.castShadow=o.receiveShadow=false;});}
 
   Sky.bake(T,still);Sky.bake(T,ovenG);Sky.bake(T,houseG);
   ovenG.traverse(o=>{o.userData.spot='fire';});
@@ -179,33 +179,10 @@ export function build(T,H){const {rbox,cyl,sph,mesh,mat,canvasTex}=H,B=Sky.open(
     season(){},quality:B.quality,dress(s){slot.visible=!!s.crooked;},
     poke(k){if(k==='jar')jar.k=1;if(k==='fire')fire.dance=1;}};}   // 查看的時候，老麵冒大泡泡、小火跳高
 
-/* ---------- 遠方的迷你小鎮和燈塔（從烤爐島看回去） ---------- */
-function farTown(H,g){const {rbox,cyl,sph,mat}=H;cyl(12.6,12.2,0.8,0xa9c48a,0,-0.8,0,g,36);cyl(12.1,3,7.5,0xb89a78,0,-8.3,0,g,20);
-  [[4.6,-3.2,2.3,1.9,0xd58c74,0x8fae92],[0.4,1.4,3.6,2.2,0xe0a878,0x8a5a40],[-4.6,2.6,1.8,2.6,0x8a8fc4,0x5f64a0],[-2.6,-4.2,1.8,1.6,0xb9cad6,0x5a86a8],[1.8,-6.4,1.8,1.6,0xe9e2d0,0x7f9a86],[7.4,2.0,1.6,1.5,0xf0dcc4,0xd98f7e]].forEach(([x,z,w,h,a,b])=>{rbox(w,h,w,a,x,0,z,g,0.1);const r=cyl(0.05,w*0.86,h*0.6,b,x,h,z,g,4);r.rotation.y=Math.PI/4;rbox(w*0.4,h*0.3,0.1,0xffe3a0,x,h*0.35,z-w/2,g,0.02);});
-  for(let i=0;i<26;i++){const a=i*2.399,r=7.2+(i*37%10)*0.45,s=0.6+(i%4)*0.12;sph(s,[0x86ab78,0x7a9f6e,0x9cbf8c][i%3],Math.cos(a)*r,s*0.9,Math.sin(a)*r,g,8).scale.y=1.15;}
-  cyl(4.5,2,3,0xb89a78,-30,-2.6,14,g,16);cyl(4.6,4.6,0.4,0xa9c48a,-30,0.3,14,g,20);for(let i=0;i<4;i++)cyl(1.0-i*0.08,1.08-i*0.08,1.7,i%2?0xc9624f:0xf6efe2,-30,0.6+i*1.7,14,g,14);cyl(0.7,0.7,0.9,0xffe3a0,-30,7.4,14,g,12);cyl(0.05,1.0,1.0,0xc9624f,-30,8.3,14,g,14);}
-
 /* ---------- 小鎮這一側：圍欄的開口、雲橋、遠方的烤爐島 ---------- */
-// rails＝那一段圍欄的橫桿（雲橋來的日子像小門一樣打開）
-export function gate(T,H,{scene,rails,M,radius}){const {rbox,cyl,sph,mesh,mat,canvasTex}=H,a=GATE.a*Math.PI/180,ux=Math.cos(a),uz=Math.sin(a),at=(u,v)=>[ux*(radius+u)-uz*v,uz*(radius+u)+ux*v];   // u＝往島外、v＝沿著島邊
-  const g=new T.Group();g.visible=false;g.userData.noPick=true;scene.add(g);
-  // 開口旁的小路牌：畫著一顆可頌
-  {const [x,z]=at(-1.5,2.0),s=new T.Group();s.position.set(x,0,z);s.rotation.y=Math.atan2(-ux,-uz)+0.35;g.add(s);cyl(0.06,0.08,1.3,0x7a5438,0,0,0,s,8);rbox(1.25,0.5,0.08,0xa9794f,0,1.0,0,s,0.05);const t=canvasTex(256,96,q=>{q.fillStyle='#f4ecdc';q.fillRect(0,0,256,96);q.strokeStyle='#a9794f';q.lineWidth=8;q.strokeRect(4,4,248,88);q.fillStyle='#5b4a3a';q.font='700 42px "Noto Sans TC",sans-serif';q.textAlign='center';q.textBaseline='middle';q.fillText('往 烤爐島',128,51);});const f=mesh(new T.PlaneGeometry(1.14,0.42),new T.MeshStandardMaterial({map:t,roughness:0.9}),0,1.25,0.045,s);f.castShadow=false;}
-  // 遠方的烤爐島：一顆浮在雲上的大麵包，煙囪一直冒煙
-  const [fx,fz]=[ux*FAR[0],uz*FAR[0]],far=new T.Group();far.position.set(fx,FAR[1],fz);far.rotation.y=Math.atan2(-ux,-uz);g.add(far);
-  {const b=new T.Group();far.add(b);const l=sph(1,0xc98a4b,0,0,0,b,28);l.scale.set(9.6,5,9.6);const top=cyl(8.9,9.2,0.5,0xb9bf7a,0,2.0,0,b,36);void top;const cut=sph(1,0xe8c08a,0,1.1,0,b,30);cut.scale.set(9.75,1.5,9.75);const o=sph(1,0xb8705a,0,2.3,-2.2,b,24);o.scale.set(4.4,4.5,4.4);const c=sph(1,0xfffaf0,0,3.7,-2.2,b,20);c.scale.set(3.2,3.35,3.2);cyl(0.6,0.75,2.8,0x9a5a47,1.5,5.6,-3,b,12);rbox(2.4,2.6,2,0xb9783f,6,2.4,-1.8,b,0.4);
-   for(let i=0;i<7;i++){const x=Math.sin(i*2.4)*7.4,z=Math.cos(i*2.4)*7.4;sph(0.8,0xe3b878,x,3.4,z,b,8);}const d=new T.Mesh(new T.CircleGeometry(1.5,20,0,Math.PI),new T.MeshBasicMaterial({color:0xffb14e,toneMapped:false,fog:false}));d.position.set(0,2.6,2.3);b.add(d);
-   const cm=new T.MeshStandardMaterial({color:0xffffff,roughness:1,emissive:0xffffff,emissiveIntensity:0.25});[[0,-3.6,2,9],[8,-3.4,1,6],[-8,-3.5,2,6.5],[4,-3.9,7,6],[-4,-3.8,7.5,6]].forEach(([x,y,z,r])=>{const m=sph(r,cm,x,y,z,b,14);m.scale.y=0.3;});Sky.bake(T,b);b.traverse(m=>{if(m.isMesh){m.castShadow=m.receiveShadow=false;if(!m.material.isMeshBasicMaterial){m.material=m.material.clone();m.material.fog=false;}}});}
-  // 雲橋
-  const N=26,geo=new T.SphereGeometry(1,14,10),im=new T.InstancedMesh(geo,new T.MeshStandardMaterial({color:0xffffff,roughness:1,emissive:0xffeede,emissiveIntensity:0.35}),N*5),P=[],m4=new T.Matrix4(),q=new T.Quaternion(),v=new T.Vector3(),s3=new T.Vector3();im.frustumCulled=false;im.receiveShadow=true;im.visible=false;g.add(im);
-  {const [sx,sz]=at(0.7,0),A=new T.Vector3(sx,-0.35,sz),E=new T.Vector3(fx-ux*8.6,FAR[1]+2.1,fz-uz*8.6);for(let i=0;i<N;i++){const t=i/(N-1),p=A.clone().lerp(E,t);p.y=A.y+(E.y-A.y)*(t*t*0.75+t*0.25);[[0,0,1.05],[0.75,-0.1,0.72],[-0.75,-0.1,0.74],[0.3,-0.12,0.86],[-0.35,-0.14,0.84]].forEach(([w,dy,r],k)=>P.push({p,w:w*(1+t*0.5),dy,r:r*(1+t*0.45),i,k}));}}
-  let k=0,on=false;const smoke=new T.Vector3();far.updateMatrixWorld(true);far.localToWorld(smoke.set(1.5,9,-3));
-  return {g,smoke,ip:at(-1.15,0),out:at(4,0),
-    show(v){g.visible=v;},                          // 遠方的島和路牌看得到了嗎
-    bridge(v,now){if(on!==v){on=v;im.visible=v;k=now?1:0;}if(v&&now)k=1;},
-    get hasBridge(){return on;},
-    tick(dt,t){if(rails)rails.rotation.y+=((on?-1.75:0)-rails.rotation.y)*Math.min(1,dt*2.2);if(!on)return;k=Math.min(1,k+dt*0.3);
-      P.forEach((o,n)=>{const e=Math.max(0,Math.min(1,k*30-o.i)),r=o.r*e*(1+Math.sin(t*0.9+o.i*0.7+o.k)*0.03);im.setMatrixAt(n,m4.compose(v.set(o.p.x-uz*o.w,o.p.y+o.dy+Math.sin(t*0.7+o.i*0.5)*0.05,o.p.z+ux*o.w),q,s3.set(r,r*0.42,r)));});im.instanceMatrix.needsUpdate=true;}};}
+// 遠方看得到的烤爐島：一顆浮在雲上的大麵包，煙囪一直冒煙。其他（路牌、圍欄小門、雲橋）和別的島共用 skyland.js 的 gate
+export function gate(T,H,o){const {cyl,sph,rbox}=H;return Sky.gate(T,H,{...o,a:GATE.a,far:FAR,sign:'往 烤爐島',smoke:[1.5,9,-3],island(b){const l=sph(1,0xc98a4b,0,0,0,b,28);l.scale.set(9.6,5,9.6);cyl(8.9,9.2,0.5,0xb9bf7a,0,2.0,0,b,36);const cut=sph(1,0xe8c08a,0,1.1,0,b,30);cut.scale.set(9.75,1.5,9.75);const o=sph(1,0xb8705a,0,2.3,-2.2,b,24);o.scale.set(4.4,4.5,4.4);const c=sph(1,0xfffaf0,0,3.7,-2.2,b,20);c.scale.set(3.2,3.35,3.2);cyl(0.6,0.75,2.8,0x9a5a47,1.5,5.6,-3,b,12);rbox(2.4,2.6,2,0xb9783f,6,2.4,-1.8,b,0.4);
+   for(let i=0;i<7;i++){const x=Math.sin(i*2.4)*7.4,z=Math.cos(i*2.4)*7.4;sph(0.8,0xe3b878,x,3.4,z,b,8);}const d=new T.Mesh(new T.CircleGeometry(1.5,20,0,Math.PI),new T.MeshBasicMaterial({color:0xffb14e,toneMapped:false,fog:false}));d.position.set(0,2.6,2.3);b.add(d);}});}
 
 /* ---------- Rye：用戴廚師帽的麻糬模型換色，帽子拉高、加上捲捲的大鬍子和粗眉毛 ---------- */
 // 顏色存在頂點上，換色時保留原本的明暗；帽子和口袋是同一塊，只拉高帽子那段

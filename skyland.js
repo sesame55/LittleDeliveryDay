@@ -1,5 +1,5 @@
 // 小小送貨日：走過雲橋去的小島共用的部分——天空、光線、腳下的雲海、雲橋、日夜變化，還有把小零件合成一塊的工具。
-// 燈塔島（isle.js）和烤爐島（oven.js）都從這裡開始蓋；之後的新島也可以直接用。
+// 燈塔島（isle.js）、烤爐島（oven.js）、三色島（hue.js）都從這裡開始蓋；小鎮這一側的雲橋入口 gate 也在這裡。之後的新島可以直接用。
 
 // 一座空的小島世界。o.seed＝固定的亂數（每次進來都長一樣）、o.span＝太陽照影子的範圍、o.puff＝島邊那圈雲離中心多遠
 export function open(T,H,o={}){const {canvasTex}=H,span=o.span||17;
@@ -34,6 +34,7 @@ export function open(T,H,o={}){const {canvasTex}=H,span=o.span||17;
     // 光線跟著小鎮今天的時間（E＝天色表算出來的顏色、night＝多晚，0～1）
     env(E,night,cloudNight){sun.color.copy(E.sun);sun.intensity=E.sunI*0.95;hemi.intensity=E.hemiI*(1+night*0.25);sky.material.uniforms.top.value.copy(E.top);sky.material.uniforms.bot.value.copy(E.bot);scene.fog.color.copy(E.bot);
       stars.visible=moon.visible=night>0.02;stars.material.opacity=night;moon.material.opacity=night;cloudM.color.setHex(0xffffff).lerp(cloudNight,night);cloudM.emissiveIntensity=0.25*(1-night);},
+    sky(top,bot,k){sky.material.uniforms.top.value.lerp(top,k);sky.material.uniforms.bot.value.lerp(bot,k);scene.fog.color.copy(sky.material.uniforms.bot.value);},   // 天空往另一組顏色靠過去（k＝多少），在 env 之後用
     quality(s){if(sun.shadow.mapSize.x===s)return;sun.shadow.mapSize.set(s,s);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}}};}
 
 // 把一組東西裡不會動的小零件合成幾塊，減少畫面負擔：素色的合成一塊（顏色存在頂點上），有貼圖或會發光的依材質合。
@@ -54,6 +55,33 @@ export function bake(T,root){const mats=new Set(),plain={};
 
 // 會擋住鏡頭的大東西：g 整組可以變淡。goal＝要多透明（1＝不透明）；snap＝直接換過去，不慢慢變
 export function fader(T,g){const own=new Map(),L=[],keep=[];g.traverse(o=>{if(!o.isMesh)return;if(o.material.userData.keep){keep.push(o);return;}   // 標了 keep 的（火光）不變淡，要變淡時直接收起來
-    let m=own.get(o.material);if(!m){m=o.material.clone();own.set(o.material,m);L.push({m,op:m.opacity,tr:m.transparent});}o.material=m;});
+    let m=own.get(o.material);if(!m){m=o.material.clone();m.onBeforeCompile=o.material.onBeforeCompile;own.set(o.material,m);L.push({m,op:m.opacity,tr:m.transparent});}o.material=m;});
   const F={g,op:1,goal:1,mats:L,tick(dt,snap){F.op=snap||Math.abs(F.op-F.goal)<0.01?F.goal:F.op+(F.goal-F.op)*Math.min(1,dt*6);g.visible=F.op>0;for(const o of keep)o.visible=F.op>0.9;
     for(const e of L){const tr=e.tr||F.op<0.99;if(e.m.transparent!==tr){e.m.transparent=tr;e.m.needsUpdate=true;}e.m.opacity=e.op*F.op;if(!e.tr)e.m.depthWrite=F.op>0.5;}}};return F;}
+
+/* ---------- 遠方的迷你小鎮和燈塔（從小島看回去） ---------- */
+export function farTown(H,g){const {rbox,cyl,sph,mat}=H;cyl(12.6,12.2,0.8,0xa9c48a,0,-0.8,0,g,36);cyl(12.1,3,7.5,0xb89a78,0,-8.3,0,g,20);
+  [[4.6,-3.2,2.3,1.9,0xd58c74,0x8fae92],[0.4,1.4,3.6,2.2,0xe0a878,0x8a5a40],[-4.6,2.6,1.8,2.6,0x8a8fc4,0x5f64a0],[-2.6,-4.2,1.8,1.6,0xb9cad6,0x5a86a8],[1.8,-6.4,1.8,1.6,0xe9e2d0,0x7f9a86],[7.4,2.0,1.6,1.5,0xf0dcc4,0xd98f7e]].forEach(([x,z,w,h,a,b])=>{rbox(w,h,w,a,x,0,z,g,0.1);const r=cyl(0.05,w*0.86,h*0.6,b,x,h,z,g,4);r.rotation.y=Math.PI/4;rbox(w*0.4,h*0.3,0.1,0xffe3a0,x,h*0.35,z-w/2,g,0.02);});
+  for(let i=0;i<26;i++){const a=i*2.399,r=7.2+(i*37%10)*0.45,s=0.6+(i%4)*0.12;sph(s,[0x86ab78,0x7a9f6e,0x9cbf8c][i%3],Math.cos(a)*r,s*0.9,Math.sin(a)*r,g,8).scale.y=1.15;}
+  cyl(4.5,2,3,0xb89a78,-30,-2.6,14,g,16);cyl(4.6,4.6,0.4,0xa9c48a,-30,0.3,14,g,20);for(let i=0;i<4;i++)cyl(1.0-i*0.08,1.08-i*0.08,1.7,i%2?0xc9624f:0xf6efe2,-30,0.6+i*1.7,14,g,14);cyl(0.7,0.7,0.9,0xffe3a0,-30,7.4,14,g,12);cyl(0.05,1.0,1.0,0xc9624f,-30,8.3,14,g,14);}
+
+/* ---------- 小鎮這一側：圍欄的開口、路牌、雲橋、遠方的島 ---------- */
+// a＝島邊的角度（度）、far＝遠方的島 [離鎮中心多遠, 多低]、sign＝路牌的字、island(b)＝把遠方的島畫進 b、smoke＝煙囪冒煙的位置（沒有就不冒）、
+// rails＝那一段圍欄的橫桿（雲橋來的日子像小門一樣打開）、radius＝小鎮走得到的半徑、reach＝雲橋接到離遠方的島中心多近
+export function gate(T,H,{scene,rails,radius,a:deg,far:FAR,sign,island,smoke:sm,reach=8.6}){const {rbox,cyl,sph,mesh,canvasTex}=H,a=deg*Math.PI/180,ux=Math.cos(a),uz=Math.sin(a),at=(u,v)=>[ux*(radius+u)-uz*v,uz*(radius+u)+ux*v];   // u＝往島外、v＝沿著島邊
+  const g=new T.Group();g.visible=false;g.userData.noPick=true;scene.add(g);
+  // 開口旁的小路牌
+  {const [x,z]=at(-1.5,2.0),s=new T.Group();s.position.set(x,0,z);s.rotation.y=Math.atan2(-ux,-uz)+0.35;g.add(s);cyl(0.06,0.08,1.3,0x7a5438,0,0,0,s,8);rbox(1.25,0.5,0.08,0xa9794f,0,1.0,0,s,0.05);const t=canvasTex(256,96,q=>{q.fillStyle='#f4ecdc';q.fillRect(0,0,256,96);q.strokeStyle='#a9794f';q.lineWidth=8;q.strokeRect(4,4,248,88);q.fillStyle='#5b4a3a';q.font='700 42px "Noto Sans TC",sans-serif';q.textAlign='center';q.textBaseline='middle';q.fillText(sign,128,51);});const f=mesh(new T.PlaneGeometry(1.14,0.42),new T.MeshStandardMaterial({map:t,roughness:0.9}),0,1.25,0.045,s);f.castShadow=false;}
+  const [fx,fz]=[ux*FAR[0],uz*FAR[0]],far=new T.Group();far.position.set(fx,FAR[1],fz);far.rotation.y=Math.atan2(-ux,-uz);g.add(far);
+  {const b=new T.Group();far.add(b);island(b);
+   const cm=new T.MeshStandardMaterial({color:0xffffff,roughness:1,emissive:0xffffff,emissiveIntensity:0.25});[[0,-3.6,2,9],[8,-3.4,1,6],[-8,-3.5,2,6.5],[4,-3.9,7,6],[-4,-3.8,7.5,6]].forEach(([x,y,z,r])=>{const m=sph(r,cm,x,y,z,b,14);m.scale.y=0.3;});bake(T,b);b.traverse(m=>{if(m.isMesh){m.castShadow=m.receiveShadow=false;if(!m.material.isMeshBasicMaterial){m.material=m.material.clone();m.material.fog=false;}}});}
+  // 雲橋
+  const N=26,geo=new T.SphereGeometry(1,14,10),im=new T.InstancedMesh(geo,new T.MeshStandardMaterial({color:0xffffff,roughness:1,emissive:0xffeede,emissiveIntensity:0.35}),N*5),P=[],m4=new T.Matrix4(),q=new T.Quaternion(),v=new T.Vector3(),s3=new T.Vector3();im.frustumCulled=false;im.receiveShadow=true;im.visible=false;g.add(im);
+  {const [sx,sz]=at(0.7,0),A=new T.Vector3(sx,-0.35,sz),E=new T.Vector3(fx-ux*reach,FAR[1]+2.1,fz-uz*reach);for(let i=0;i<N;i++){const t=i/(N-1),p=A.clone().lerp(E,t);p.y=A.y+(E.y-A.y)*(t*t*0.75+t*0.25);[[0,0,1.05],[0.75,-0.1,0.72],[-0.75,-0.1,0.74],[0.3,-0.12,0.86],[-0.35,-0.14,0.84]].forEach(([w,dy,r],k)=>P.push({p,w:w*(1+t*0.5),dy,r:r*(1+t*0.45),i,k}));}}
+  let k=0,on=false;const smoke=new T.Vector3();far.updateMatrixWorld(true);if(sm)far.localToWorld(smoke.fromArray(sm));
+  return {g,far,smoke:sm?smoke:null,ip:at(-1.15,0),out:at(4,0),
+    show(v){g.visible=v;},                          // 遠方的島和路牌看得到了嗎
+    bridge(v,now){if(on!==v){on=v;im.visible=v;k=now?1:0;}if(v&&now)k=1;},
+    get hasBridge(){return on;},
+    tick(dt,t){if(rails)rails.rotation.y+=((on?-1.75:0)-rails.rotation.y)*Math.min(1,dt*2.2);if(!on)return;k=Math.min(1,k+dt*0.3);
+      P.forEach((o,n)=>{const e=Math.max(0,Math.min(1,k*30-o.i)),r=o.r*e*(1+Math.sin(t*0.9+o.i*0.7+o.k)*0.03);im.setMatrixAt(n,m4.compose(v.set(o.p.x-uz*o.w,o.p.y+o.dy+Math.sin(t*0.7+o.i*0.5)*0.05,o.p.z+ux*o.w),q,s3.set(r,r*0.42,r)));});im.instanceMatrix.needsUpdate=true;}};}

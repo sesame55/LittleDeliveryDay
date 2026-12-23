@@ -12,9 +12,10 @@
 
 ## 試玩入口
 
-想直接看烤爐島，不用先玩到那裡：在遊戲網址後面加上 `?try=oven`。
+想直接看小島，不用先玩到那裡：在遊戲網址後面加上 `?try=oven`（烤爐島）或 `?try=hue`（三色島）。
 
-- 公開網站：https://sesame55.github.io/LittleDeliveryDay/?try=oven
+- 烤爐島：https://sesame55.github.io/LittleDeliveryDay/?try=oven
+- 三色島：https://sesame55.github.io/LittleDeliveryDay/?try=hue
 - 試玩的進度不會存檔，原本的遊戲進度也不會變。
 
 ## 換成精緻模型

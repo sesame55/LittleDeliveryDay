@@ -147,6 +147,11 @@ export const FARO = { files: ['char_player_mochi'], hz: 1.18, r: 0.62, hat: [0, 
 export const RYE = { files: ['char_pip_mochi'], hz: 1.16, r: 0.6, beard: [0, 1.11, 0.86], scale: 1.12,
   clips: { idle: 'Pip_Idle', happy: 'Pip_Happy', wave: 'Pip_Wave', busy: 'Pip_Knead' } };
 
+/* ---------- Nib（Juno 的老朋友，住在三色島，不是客人） ---------- */
+// 用戴貝雷帽的麻糬版 Juno 換成線稿的樣子：白紙的顏色加墨線（程式在 hue.js 的 dressNib、inkBody）。設定的意思和 FARO 一樣
+export const NIB = { files: ['char_juno_mochi'], hz: 1.16, r: 0.61, scale: 1,
+  clips: { idle: 'Juno_Idle', happy: 'Juno_Happy', wave: 'Juno_Wave', busy: 'Juno_Paint' } };
+
 /* ---------- 裝飾 ---------- */
 export const DECO = {
   stringLights: { file: 'deco_string_lights', length: 10 },                 // 模型是沿 +x 長 10 m 的一段，依每段長度拉長
