@@ -152,6 +152,11 @@ export const RYE = { files: ['char_pip_mochi'], hz: 1.16, r: 0.6, beard: [0, 1.1
 export const NIB = { files: ['char_juno_mochi'], hz: 1.16, r: 0.61, scale: 1,
   clips: { idle: 'Juno_Idle', happy: 'Juno_Happy', wave: 'Juno_Wave', busy: 'Juno_Paint' } };
 
+/* ---------- Wick（種小夜燈的園丁，住在燈芽島，不是客人） ---------- */
+// 用戴睡帽、提燈籠的麻糬版 Lulu 換色（程式在 bud.js 的 dressWick），再加上長長垂下來的白眉毛（跟著表情貼片的位置）。設定的意思和 FARO 一樣
+export const WICK = { files: ['char_lulu_mochi'], hz: 1.04, r: 0.56, scale: 1, face: { dy: 0.15 },
+  clips: { idle: 'Lulu_Idle', happy: 'Lulu_Happy', wave: 'Lulu_Wave' } };
+
 /* ---------- 裝飾 ---------- */
 export const DECO = {
   stringLights: { file: 'deco_string_lights', length: 10 },                 // 模型是沿 +x 長 10 m 的一段，依每段長度拉長
