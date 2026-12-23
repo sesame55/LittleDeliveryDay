@@ -10,6 +10,13 @@
 2. 終端機執行 `npx serve .`，再開它顯示的網址。
 3. 終端機執行 `python -m http.server 8000`，再開 http://localhost:8000。
 
+## 試玩入口
+
+想直接看烤爐島，不用先玩到那裡：在遊戲網址後面加上 `?try=oven`。
+
+- 公開網站：https://sesame55.github.io/LittleDeliveryDay/?try=oven
+- 試玩的進度不會存檔，原本的遊戲進度也不會變。
+
 ## 換成精緻模型
 
 1. 用 Blender 開空白檔，到 Scripting 分頁貼上 `blender/` 裡的腳本執行（每個角色一個空白 .blend 檔）。

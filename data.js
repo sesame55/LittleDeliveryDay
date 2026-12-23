@@ -536,3 +536,16 @@ export const OVEN={name:'烤爐島',act:'走上雲橋，去烤爐島',back:'走�
     apron:{name:'小小的圍裙',text:'很小很小，口袋上寫著「Pip」。\n洗過好多次了，口袋裡還是有麵粉。\n所以每個禮拜，都要再晾一次。'},
     jar:{name:'老麵',text:'玻璃罐裡咕嚕咕嚕的，一直在冒泡。\n標籤寫著：「每天餵一次。高興的時候，會冒大泡泡。」\n你靠過去，它冒了一個好大的泡泡。'},
     letters:{name:'寫一半的信',text:'一整箱，都是寫給 Pip 的。每一張都只有開頭。\n「Pip：可頌歪一點沒關係。」\n「Pip：店裡還好嗎。」\n「Pip：今天的學生，都沒有你歪。」',next:{s:3,name:'寫完的信',text:'最上面那張，這次寫完了：\n「Pip：收到了。很歪。很好吃。」\n「下次，自己拿來。」'}}}};
+
+/* ---------- 試玩入口（網址後面加 ?try=oven）----------
+   用下面這份現成的進度開始，不讀也不存玩家自己的進度。parts 是可以選的段落：name 按鈕文字、note 說明、save 蓋在共用進度 save 上面的部分（格式和存檔一樣）。
+   新增一座島：再加一項，key 就是網址用的名字，也是 LAND 裡的島名 */
+const _old={s:12,k:true,h:true,st:'resident',r:0};   // 每位居民都已經很熟了
+export const TRIAL={oven:{title:'試玩烤爐島',text:'這裡是試玩用的小鎮，直接從烤爐島開始。\n在這裡玩的進度不會存檔，你原本的遊戲也不會變。',wait:'雲橋正在長出來，等一下下……',back:'回到我的遊戲',
+  done:'試玩的故事到這裡。右上角「試玩中」可以看打烊後的那段',
+  parts:{
+    first:{name:'第一次上島',note:'從交紙袋開始，一直到可頌出爐',save:{day:14,oven:{s:1}}},
+    pip:{name:'打烊後，和 Pip 一起去',note:'師徒見面、再烤一個、看看小物',save:{day:16,over:true,oven:{s:3,n:1,last:14,inv:true,d:14,bake:14}}}},
+  save:{v:5,hearts:0,tot:0,tut:1,news:[],letter:3,light:{s:6,d:9,p:['pom','pip','juno','vega']},
+    npc:{mori:_old,pip:_old,vega:_old,juno:_old,lulu:_old,pom:_old},
+    visit:{mori:{n:3,last:5,inv:true},pip:{n:1,last:6,inv:true},vega:{n:1,last:7,inv:true},juno:{n:1,last:8,inv:true},lulu:{n:1,last:8,inv:true},pom:{n:1,last:8,inv:true},isle:{n:2,last:12,inv:true,lit:12,told:true}}}}};

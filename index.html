@@ -21,6 +21,7 @@
       <span class="pill">♥ <b id="hearts">0</b></span>
       <button id="shopBtn" type="button">小店</button>
       <button id="reqBtn" type="button">委託 <b id="reqN">0/0</b></button>
+      <button id="tryBtn" class="hidden" type="button">試玩中</button>
       <button id="menuBtn" type="button" aria-label="選單">☰</button>
     </div>
     <div id="trayHud" class="trayhud"></div>
@@ -135,6 +136,13 @@
   <canvas id="lookImg" class="hidden" width="640" height="440"></canvas>
   <p id="lookText"></p>
 </aside>
+<aside id="trial" class="panel center hidden" aria-label="試玩">
+  <button class="x" type="button" data-close="trial" aria-label="關閉">×</button>
+  <h2 id="tryTitle"></h2>
+  <p id="tryText"></p>
+  <div id="tryParts"></div>
+  <button id="tryBack" class="act wide alt" type="button"></button>
+</aside>
 <div id="fade" aria-hidden="true"></div>
 <div id="edge" class="hidden"><svg viewBox="0 0 24 24"><path id="edgeArrow" d="M4 12h13M12 6l6 6-6 6" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="edgeTxt"></span></div>
 <div id="toast" role="status"></div>
@@ -169,7 +177,7 @@ setTimeout(()=>{const l=document.getElementById('load');if(l)l.textContent='Thre
 import * as THREE from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import * as Parts from './movable.js';
-import {DRINKS,DK,TOPS,LIKES,STORIES,BIRTH,STORY_AT,LINES,SEASONS,WEATHER,ITEMN,HOME_NAME,ARRIVALS,SECRETS,REQ_STORY_AT,REQ_STORIES,SPECIALS,PAIR_TALK,DECO_TALK,DECO_PAIR,VISITS,LETTER,MORE,CLOSE_AT,GUIDE,HOME,LIGHT,ISLE,OVEN} from './data.js';   // 文字與設定資料（台詞、故事、季節…）
+import {DRINKS,DK,TOPS,LIKES,STORIES,BIRTH,STORY_AT,LINES,SEASONS,WEATHER,ITEMN,HOME_NAME,ARRIVALS,SECRETS,REQ_STORY_AT,REQ_STORIES,SPECIALS,PAIR_TALK,DECO_TALK,DECO_PAIR,VISITS,LETTER,MORE,CLOSE_AT,GUIDE,HOME,LIGHT,ISLE,OVEN,TRIAL} from './data.js';   // 文字與設定資料（台詞、故事、季節…）
 import * as Decor from './decor.js';   // 小店買的小鎮裝飾：長相、位置
 import * as Rooms from './rooms.js';   // 居民家裡的房間（打烊後作客）
 import * as Light from './lighthouse.js';   // 燈塔篇：閃光節奏、大燈、雲橋、Faro 的帽子
@@ -189,7 +197,12 @@ const C={grass:0xa7c39a,grassD:0x8fb083,path:0xeadcc0,cream:0xf4ecdc,brick:0xc97
 const mobile=Math.min(innerWidth,innerHeight)<600;
 // 玩家自己選過的設定（音效、畫質）記在瀏覽器裡，下次打開照舊；沒選過的用預設值
 let SET={};try{SET=JSON.parse(localStorage.getItem('dl-set')||'{}')||{};}catch(e){}
-function saveSet(k,v){SET[k]=v;try{localStorage.setItem('dl-set',JSON.stringify(SET));}catch(e){}}
+// 試玩入口（網址加 ?try=oven，文字和現成的進度在 data.js 的 TRIAL）：id＝哪座島、part＝哪一段。試玩時不讀也不存玩家自己的進度
+const TRY=(()=>{const q=new URLSearchParams(location.search),has=(o,k)=>k!==null&&Object.prototype.hasOwnProperty.call(o,k),id=q.get('try');if(!has(TRIAL,id))return null;
+  const D=TRIAL[id],at=q.get('at'),go=has(D.parts,at);return {id,D,part:go?at:Object.keys(D.parts)[0],go,used:false};})();
+function loadSave(){if(!TRY)return JSON.parse(localStorage.getItem('dl-save')||'null');
+  const {save:S}=TRY.D,{day,over,...v}=TRY.D.parts[TRY.part].save;return {...S,day,visit:{...S.visit,...v},cur:over?{day,D:{total:8,spawned:8,done:8,over:true,open:true,closed:true}}:null};}
+function saveSet(k,v){SET[k]=v;if(TRY)return;try{localStorage.setItem('dl-set',JSON.stringify(SET));}catch(e){}}
 let hq=(SET.hq??!mobile)&&!!PP;
 
 /* ---------- 渲染器 ---------- */
@@ -1317,7 +1330,7 @@ function spawnNightItems(){
 /* ---------- 一天 ---------- */
 const DAY={n:1,total:8,spawned:0,done:0,earned:0,liked:0,items:0,pages:0,drank:0,over:false,overT:0,closed:false,bonus:0};
 let dayLight=0;
-function save(){if(!saveReady)return;try{localStorage.setItem('dl-save',JSON.stringify({v:5,nt:NIGHT.taught,tot:STATS.total,hearts,UP,INV,news:NEWS,visit:V,letter:MAIL.day,tut:TUT.off?1:[...TUT.seen],home:HS,light:{s:LGT.s===5?4:LGT.s,d:LGT.d,p:LGT.p},day:DAY.n,
+function save(){if(!saveReady||TRY)return;try{localStorage.setItem('dl-save',JSON.stringify({v:5,nt:NIGHT.taught,tot:STATS.total,hearts,UP,INV,news:NEWS,visit:V,letter:MAIL.day,tut:TUT.off?1:[...TUT.seen],home:HS,light:{s:LGT.s===5?4:LGT.s,d:LGT.d,p:LGT.p},day:DAY.n,
   npc:Object.fromEntries(NPCS.map(n=>[n.id,{s:n.served,k:n.likeKnown,h:n.hintHeard,st:n.state,r:n.reqN}])),cur:snapDay()}));}catch(e){}}
 let saveReady=false;   // 讀檔完成前不存，免得把舊存檔蓋掉
 // 今天進行到一半的狀態：訂單、托盤、委託進度、地上的東西、夜間營業、打烊小結
@@ -1382,7 +1395,7 @@ function chime(notes){if(muted||!ac)return;try{notes.forEach((f,i)=>{const o=ac.
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(0.1,t+0.02);g.gain.exponentialRampToValueAtTime(0.001,t+0.5);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+0.55);});}catch(e){}}
 // 通知一則一則顯示。手機的說明視窗打開時會和通知疊在一起，所以先排隊，關掉說明才跳出來
 let toastT=0,toastNow=null;const toastQ=[];
-function helpCovers(){return !$('help').classList.contains('hidden')&&(document.body.classList.contains('touch')||innerWidth<701);}
+function helpCovers(){return ['help','trial'].some(k=>!$(k).classList.contains('hidden'))&&(document.body.classList.contains('touch')||innerWidth<701);}
 function toast(s,d){toastQ.push([s,d||2.6]);if(toastQ.length>4)toastQ.splice(0,toastQ.length-4);if(toastT<=0&&!helpCovers())nextToast();}
 function nextToast(){const it=toastNow=toastQ.shift()||null;const t=$('toast');if(!it){toastT=0;t.classList.remove('on');return;}t.textContent=it[0];t.classList.add('on');toastT=it[1];}
 function tickToast(dt){if(helpCovers()){if(toastNow){toastQ.unshift(toastNow);toastNow=null;toastT=0;$('toast').classList.remove('on');}return;}
@@ -1899,7 +1912,7 @@ addEventListener('keydown',e=>{
   const mv=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code);
   if(e.repeat&&!mv)return;unlockAudio();keys.add(e.code);
   if(e.code==='ShiftLeft'||e.code==='ShiftRight')togglePhase();
-  if(mv){target=null;targetIt=null;if(helpCovers())$('help').classList.add('hidden');if(e.code.startsWith('Arrow'))e.preventDefault();}
+  if(mv){target=null;targetIt=null;if(helpCovers())['help','trial'].forEach(k=>$(k).classList.add('hidden'));if(e.code.startsWith('Arrow'))e.preventDefault();}
   if(e.code==='Space'){e.preventDefault();if(onGround){vy=6.6;onGround=false;}}
   if(e.code==='KeyE')interact(nearest);
   if(e.code==='KeyR'&&!e.ctrlKey&&!e.metaKey)openPlan();
@@ -1951,7 +1964,7 @@ cv.addEventListener('pointercancel',e=>{if(e.pointerId===JOY.id){joyEnd();return
 $('jumpBtn').addEventListener('pointerdown',e=>{e.preventDefault();unlockAudio();if(onGround){vy=6.6;onGround=false;}});
 cv.addEventListener('wheel',e=>{e.preventDefault();dist=Math.min(24,Math.max(7,dist+e.deltaY*0.01));},{passive:false});
 
-const PANELS=['help','book','shop','tops','day','menu','reqs','plan','look','furn'];let autoSaveT=5;
+const PANELS=['help','book','shop','tops','day','menu','reqs','plan','look','furn','trial'];let autoSaveT=5;
 function toggle(id,force){const el=$(id);const open=force||el.classList.contains('hidden');
   PANELS.forEach(k=>$(k).classList.add('hidden'));if(open){el.classList.remove('hidden');if(id==='book')renderBook();if(id==='shop')renderShop();if(id==='furn'){FURN.pre=HS.use[FURN.slot];renderFurn();}}}
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>$(b.dataset.close).classList.add('hidden')));
@@ -1975,7 +1988,7 @@ function togglePhase(){if(VISIT.room||VISIT.busy)return;phaseHold=!phaseHold;if(
  updPhaseBtn();}
 document.addEventListener('contextmenu',e=>{if(e.target.closest('button,.hud,#stage,#joy'))e.preventDefault();});
 // 讀取存檔
-try{const sv=JSON.parse(localStorage.getItem('dl-save')||'null');if(sv){hearts=sv.hearts|0;Object.keys(UP).forEach(k=>{UP[k]=Math.min(sv.UP?.[k]|0,SHOP.find(x=>x.id===k).costs.length);});
+try{const sv=loadSave();if(sv){hearts=sv.hearts|0;Object.keys(UP).forEach(k=>{UP[k]=Math.min(sv.UP?.[k]|0,SHOP.find(x=>x.id===k).costs.length);});
   if(Array.isArray(sv.tut))sv.tut.forEach(k=>TUT.seen.add(k));else TUT.off=true;
   if(sv.INV)Object.keys(INV).forEach(k=>INV[k]=sv.INV[k]|0);if(sv.day)DAY.n=sv.day|0||1;NIGHT.taught=!!sv.nt;if(Array.isArray(sv.news))NEWS=sv.news.filter(e=>e&&newsTalk(e.id)&&Array.isArray(e.told));if(sv.letter|0){MAIL.day=sv.letter|0;mailDone();}
   for(const id in V){const o=sv.visit?.[id];if(o)V[id]={n:o.n|0,last:o.last|0,inv:!!o.inv,seen:(Array.isArray(o.seen)?o.seen:[]).filter(k=>placeOf(id).items[k]),...(id==='isle'?{lit:o.lit|0,cup:o.cup|0,told:!!o.told}:id==='oven'?{s:Math.max(0,Math.min(3,o.s|0)),d:o.d|0,bake:o.bake|0,cup:o.cup|0,met:!!o.met}:{})};}isleDone();ovenDone();
@@ -1984,7 +1997,7 @@ try{const sv=JSON.parse(localStorage.getItem('dl-save')||'null');if(sv){hearts=s
   STATS.total=sv.tot??hearts;
   NPCS.forEach(n=>{const o=sv.npc?.[n.id]||(n.id==='vega'?sv.npc?.null:null);if(o){n.served=o.s|0;n.reqN=o.r|0;n.likeKnown=!!o.k;n.hintHeard=!!o.h;if(o.st)n.state=o.st;}else n.served=sv.served?.[n.id]|0;});}}catch(e){}
 SHOP.forEach(it=>it.apply(UP[it.id]));$('hearts').textContent=hearts;renderTray();renderBook();
-{let ok=false;try{ok=restoreDay(JSON.parse(localStorage.getItem('dl-save')||'null')?.cur);}catch(e){console.warn('接續進度失敗',e);}
+{let ok=false;try{ok=restoreDay(loadSave()?.cur);}catch(e){console.warn('接續進度失敗',e);}
  saveReady=true;if(!ok)newDay(true);else save();}
 addEventListener('pagehide',save);document.addEventListener('visibilitychange',()=>{if(document.hidden)save();});
 $('soundBtn').textContent=muted?'音效 關':'音效 開';
@@ -2942,7 +2955,7 @@ function ovenHint(list){const H=OVEN.hint,v=V.oven;if(NIGHT.on)return '';return 
 // 在小鎮上和 Pip 說：一開始請小泡帶可頌去；烤好以後把師傅的可頌拿給她
 function ovenPip(n){const L=t=>t.map(x=>x[0]==='@'?[x]:['pip',x]),v=V.oven;n.faceT=0;
   if(v.s===0)scnStart(L(OVEN.ask),['pip'],()=>{v.s=1;npcThanks(n);n.joy=1.4;toast(OVEN.got,3.6);toast(OVEN.bridge,4);ovenSync(true);renderReqs();save();});
-  else scnStart(L(OVEN.give),['pip'],()=>{v.s=3;ovenDone();if(OVS.fly){OVS.fly.g.removeFromParent();OVS.fly=null;}NEWS=[...NEWS,{id:'oven',day:DAY.n+1,told:[]}];npcThanks(n);n.joy=2;rewardHearts(OVEN.reward2);chime([523,659,784,1047]);toast(`${OVEN.given} +${OVEN.reward2} ♥`,4);renderReqs();save();});
+  else scnStart(L(OVEN.give),['pip'],()=>{v.s=3;ovenDone();if(OVS.fly){OVS.fly.g.removeFromParent();OVS.fly=null;}NEWS=[...NEWS,{id:'oven',day:DAY.n+1,told:[]}];npcThanks(n);n.joy=2;rewardHearts(OVEN.reward2);chime([523,659,784,1047]);toast(`${OVEN.given} +${OVEN.reward2} ♥`,4);if(TRY)toast(TRY.D.done,5.5);renderReqs();save();});
   return true;}
 function ovenGive(){const p=npcOf('pip'),g=new THREE.Group();Oven.croissant(ovenH,g,new THREE.MeshStandardMaterial({color:0xd58a3c,roughness:0.62}),1.5,1.5);g.position.set(pos.x,pos.y+1.3,pos.z);g.userData.noPick=true;scene.add(g);OVS.fly={g,t:0};
   p.joy=2.2;if(p.glb)oneShot(p,'happy');chime([659,784,988]);SCN.mode='pause';SCN.lock=1.7;}
@@ -3251,7 +3264,18 @@ function step(){
   renderer.autoClear=false;renderer.clearDepth();renderer.render(overlay,camera);renderer.autoClear=true;
   requestAnimationFrame(step);}
 document.fonts?.ready.then(()=>{NPCS.forEach(n=>n.bkey='redraw');labelTxt='';signs.forEach(s=>{s.m.material.map=textTex(...s.args);s.m.material.needsUpdate=true;});});
-window.__game={OVEN,OVS,LAND,Oven,WIND,FGATE,ovenOpen,ovenSync,ovenWant,ovenReady,get RYE(){return RYE;},gapOf,SQ,inWall,canStand,onDeck,heightAt,OUT_SPOTS,IN_SPOTS,NIGHT_SPOTS,DEW_SPOTS,FETCH_SPOTS,ISL,ISLE,V,isleOpen,isleZone,LH,INR,BODY,get FX(){return fx;},P,LGT,SCN,LIGHT,get FARO(){return FARO;},LAMPS,Light,faroSync,lightWant,deckAt,set envT(v){envT=v;},setHearts(v){hearts=v;$('hearts').textContent=v;},HS,FURN,homeGuest,homeSleep,newDay,TUT,lineOf,CLOCK,showLook,MAIL,EASEL,DCAM,mailReady,view(p,d){pitch=p;dist=d;},get yaw(){return yaw;},set yaw(v){yaw=v;},VISIT,V,DOORS,TALK,enterRoom,leaveRoom,lookOf,Rooms,showDaySummary,interact,get nearest(){return nearest;},renderer,camera,bubbleLines,get NEWS(){return NEWS;},buy,decoNews,decoLine,wrapText,npcChat,npcOut,PLAN,openPlan,planState,handleSpecial,onSpecial,reqCredit,renderBook,PAIR_CD,openShop,OPEN_SIGN,REQS,EVENT,STATS,genReqs,triggerEvent,checkArrivals,residents,COL,ROUTES,NEWPATHS,TREES,DECK,pos,NPCS,tray,MACH,objective,UP,DAY,INV,ITEMS,CLOCK,NIGHT,startNight,newDay,setClock,applySeason,deliver,brew,TOPS};
+window.__game={TRY,OVEN,OVS,LAND,Oven,WIND,FGATE,ovenOpen,ovenSync,ovenWant,ovenReady,get RYE(){return RYE;},gapOf,SQ,inWall,canStand,onDeck,heightAt,OUT_SPOTS,IN_SPOTS,NIGHT_SPOTS,DEW_SPOTS,FETCH_SPOTS,ISL,ISLE,V,isleOpen,isleZone,LH,INR,BODY,get FX(){return fx;},P,LGT,SCN,LIGHT,get FARO(){return FARO;},LAMPS,Light,faroSync,lightWant,deckAt,set envT(v){envT=v;},setHearts(v){hearts=v;$('hearts').textContent=v;},HS,FURN,homeGuest,homeSleep,newDay,TUT,lineOf,CLOCK,showLook,MAIL,EASEL,DCAM,mailReady,view(p,d){pitch=p;dist=d;},get yaw(){return yaw;},set yaw(v){yaw=v;},VISIT,V,DOORS,TALK,enterRoom,leaveRoom,lookOf,Rooms,showDaySummary,interact,get nearest(){return nearest;},renderer,camera,bubbleLines,get NEWS(){return NEWS;},buy,decoNews,decoLine,wrapText,npcChat,npcOut,PLAN,openPlan,planState,handleSpecial,onSpecial,reqCredit,renderBook,PAIR_CD,openShop,OPEN_SIGN,REQS,EVENT,STATS,genReqs,triggerEvent,checkArrivals,residents,COL,ROUTES,NEWPATHS,TREES,DECK,pos,NPCS,tray,MACH,objective,UP,DAY,INV,ITEMS,CLOCK,NIGHT,startNight,newDay,setClock,applySeason,deliver,brew,TOPS};
+/* ---------- 試玩入口：選一段，直接上島（TRY 在程式最前面，文字與進度在 data.js 的 TRIAL） ---------- */
+function tryPanel(){$('tryText').textContent=TRY.D.text;$('tryParts').classList.remove('hidden');toggle('trial',true);}
+// 同一頁只開始一次；要換一段或重玩，就用乾淨的進度重新載入
+function tryStart(k){if(TRY.used||k!==TRY.part){history.replaceState(null,'',`?try=${TRY.id}&at=${k}`);location.reload();return;}
+  TRY.used=true;toggle('trial',true);$('tryText').textContent=TRY.D.wait;$('tryParts').classList.add('hidden');const t0=performance.now();
+  const go=()=>{if(VISIT.room)return;if(VISIT.busy||(!P.glb||!RYE.glb||!npcOf('pip').glb)&&performance.now()-t0<15000){setTimeout(go,150);return;}   // 等人物的模型下載好；太久就先上島
+    toastQ.length=0;toastT=0;enterRoom(TRY.id);};go();}
+if(TRY){const D=TRY.D;document.title+='（試玩）';$('tryBtn').classList.remove('hidden');$('tryTitle').textContent=D.title;$('tryBack').textContent=D.back;
+  for(const [k,p] of Object.entries(D.parts)){const b=document.createElement('button'),s=document.createElement('small');b.type='button';b.className='act wide';b.textContent=p.name;s.textContent=p.note;b.append(s);b.addEventListener('click',()=>{unlockAudio();tryStart(k);});$('tryParts').append(b);}
+  $('tryBtn').addEventListener('click',()=>shown('trial')?$('trial').classList.add('hidden'):tryPanel());$('tryBack').addEventListener('click',()=>{location.href=location.pathname;});
+  if(TRY.go)tryStart(TRY.part);else tryPanel();}
 $('load').remove();
 requestAnimationFrame(step);
 }
