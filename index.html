@@ -1570,7 +1570,8 @@ function deliver(n){
   toast(_t`${n.name} 收到了！ +${h} ♥`+(parts.length?_t('（')+parts.join(_t('、'))+_t('）'):''));
   if(found){const t=SNACK_TALK[n.id][ate];if(!t.includes(line))sayKeep(n,t[0],3.4);toast(_t`${n.name} 眼睛瞇起來了！原來最愛吃${SNACKS[ate].name}`);renderBook();}
   if(liked&&!n.likeKnown){n.likeKnown=true;toast(_t`${n.name} 眼睛發亮了！原來最愛${likeName(n)}`);renderBook();}
-  else if(!liked&&!cup.top&&!n.likeKnown&&(!n.hintHeard||Math.random()<0.4)){n.hintHeard=true;sayKeep(n,n.hintTxt.replace(/[「」"]/g,''),4);toast(_t`${n.name} 好像喜歡什麼配料……記在咖啡簿裡了`);}
+  // 還不知道最愛：沒加配料、或加了但沒猜中，都會說出線索（第一次一定說，之後偶爾再提）；照委託指定的做就不說
+  else if(!liked&&!rq?.done&&!n.likeKnown&&(!n.hintHeard||Math.random()<0.4)){n.hintHeard=true;sayKeep(n,n.hintTxt.replace(/[「」"]/g,''),4);toast(_t`${n.name} 好像喜歡什麼配料……記在咖啡簿裡了`);}
   const k=STORY_AT.indexOf(n.served);
   if(k>=0){DAY.pages++;toast(_t`咖啡簿新增一頁：${n.name}`);renderBook();}
   if(n.id==='pom'&&n.served===LETTER.need&&!MAIL.day){sayKeep(n,LETTER.hand,4.2);toast(LETTER.tip,4.6);}
