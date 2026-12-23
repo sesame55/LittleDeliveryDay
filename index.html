@@ -2870,7 +2870,7 @@ function landCam(I,dt,n,C){const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),tall=c
 // ---- 小鎮這一側和島上的人（烤爐島、三色島共用） ----
 const landV=(x,y,z)=>new THREE.Vector3(x,y,z),landH={rbox,cyl,sph,mesh,mat,canvasTex};
 // 雲橋的入口，加上打烊小結的按鈕（#島名Go）。W＝那座島的 gate、D＝文字、open()＝現在有沒有雲橋
-function landDoor(id,W,D,open){const [x,z]=W.ip,[a,b]=W.out;DOORS[id]={kind:'bridge',id,name:D.name,act:D.act,range:1.3,ip:landV(x,0,z),house:landV(a,0,b),get on(){return !VISIT.id&&open();},run:()=>enterRoom(id)};INTER.push(DOORS[id]);$(id+'Go').addEventListener('click',()=>{unlockAudio();enterRoom(id);});}
+function landDoor(id,W,D,open){const [x,z]=W.ip,[a,b]=W.out;DOORS[id]={kind:'bridge',id,name:D.name,act:D.act,range:1.3,ip:landV(x,0,z),top:landV(x,3.3,z),house:landV(a,0,b),get on(){return !VISIT.id&&open();},run:()=>enterRoom(id)};INTER.push(DOORS[id]);$(id+'Go').addEventListener('click',()=>{unlockAudio();enterRoom(id);});}
 // 住在島上的人：不是客人，沒有訂單和碰撞，只在島上出現
 function landNew(id,name,ghost){const n=makeNPC({id,name,pos:[0,0,0],look:[0,1],first:1e9,cfg:{ghost}});Object.assign(n,{kind:id,say:'',sayT:0,keep:false,sayQ:[],said:[],path:[]});rigFor(n,n.cfg);n.g.visible=n.sh.visible=n.bubble.visible=false;
   const i=COL.indexOf(n.col);if(i>=0)COL.splice(i,1);n.col=null;return n;}
@@ -3309,9 +3309,9 @@ function step(){
   // 導航
   const obj=objective();
   const objDist=obj?Math.hypot(obj.ip.x-pos.x,obj.ip.z-pos.z):0;
-  const objName=obj?(obj.kind==='opensign'?'翻牌開店':obj.kind==='machine'?'咖啡機':obj.kind==='tops'?'配料台':obj.kind==='door'?obj.name:`${obj.name}・${DRINKS[obj.order].name}`):'';
+  const objName=obj?(obj.kind==='opensign'?'翻牌開店':obj.kind==='machine'?'咖啡機':obj.kind==='tops'?'配料台':obj.kind==='door'||!obj.order?obj.name:`${obj.name}・${DRINKS[obj.order].name}`):'',lead=obj&&!obj.order&&(obj.kind==='bridge'||obj.kind==='npc');   // lead＝不是送飲料，是帶路去雲橋、或去找有話要說的居民
   let hint;
-  if(SCN.on||obj&&obj.kind==='opensign')hint='';else if(VISIT.id==='deck')hint=`走到<b>${obj.name}</b>（${Math.round(objDist)} 公尺），大家在等你`;else if(VISIT.id)hint=objDist<2.2?`${PRESS}敲門進去`:`走到 <b>${obj.name}</b>門口（${Math.round(objDist)} 公尺）`;else if(DAY.over)hint=NIGHT.on?'今晚的訂單都送完了':'今天的訂單都送完了，準備打烊';else if(!obj&&reqHint())hint=reqHint();else if(!obj)hint=tray.length?'托盤上的飲料暫時沒人點，等等看':NIGHT.on?`今晚還有 ${DAY.total-DAY.spawned} 張訂單，高台上可能有流星屑`:`今天還有 ${DAY.total-DAY.spawned} 張訂單會來，四處逛逛、撿點東西吧`;
+  if(SCN.on||obj&&obj.kind==='opensign')hint='';else if(VISIT.id==='deck')hint=`走到<b>${obj.name}</b>（${Math.round(objDist)} 公尺），大家在等你`;else if(VISIT.id)hint=objDist<2.2?`${PRESS}敲門進去`:`走到 <b>${obj.name}</b>門口（${Math.round(objDist)} 公尺）`;else if(DAY.over)hint=NIGHT.on?'今晚的訂單都送完了':'今天的訂單都送完了，準備打烊';else if((!obj||lead)&&reqHint())hint=reqHint();else if(lead)hint=`去找 <b>${obj.name}</b>（${Math.round(objDist)} 公尺）`;else if(!obj)hint=tray.length?'托盤上的飲料暫時沒人點，等等看':NIGHT.on?`今晚還有 ${DAY.total-DAY.spawned} 張訂單，高台上可能有流星屑`:`今天還有 ${DAY.total-DAY.spawned} 張訂單會來，四處逛逛、撿點東西吧`;
   else if(obj.kind==='machine')hint=objDist<2.2?PRESS+'沖煮飲料':`跟著綠色箭頭走到<b>咖啡機</b>（${Math.round(objDist)} 公尺）`;
   else if(obj.kind==='tops')hint=objDist<1.3?PRESS+'加委託要的配料':'有人指定配料，先到右邊的<b>配料台</b>';
   else hint=objDist<obj.range?`${PRESS}把飲料交給 ${obj.name}`:`${planNo(obj)?`這趟還有 ${PLAN.length} 站：`:''}把<b>${DRINKS[obj.order].name}</b>送給 ${obj.name}（${Math.round(objDist)} 公尺）`;
