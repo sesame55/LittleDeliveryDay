@@ -722,4 +722,10 @@ export const TRIAL={oven:{title:'試玩烤爐島',text:'這裡是試玩用的小
   parts:{
     first:{name:'第一次上去',note:'坐小雲飛上去，走四張拉花，一直到揮揮手',save:{day:23,oven:_oven,hue:_hue,bud:_bud,milk:{s:1}}},
     mori:{name:'打烊後，和 Mori 一起去',note:'回到以前的家、畫今天的拉花、看看小物',save:{day:29,over:true,oven:_oven,hue:_hue,bud:_bud,milk:{s:3,n:1,last:23,inv:true,d:23,pic:5,art:23,arts:['heart','moon'],mine:[[0,-33,14,-50,31,-61,50,-58,64,-44,70,-22,66,-2,55,18,41,34,22,52,2,68]]}}}},
-  save:_base}};
+  save:_base},
+  // 英文試玩：從全新的第一天玩到打烊。這裡直接寫英文；遊戲裡的英文對照在 en.js
+  en:{lang:'en',title:'Little Delivery Day',text:'Hello! This is an English preview of the first day, from opening the café to closing time.\nNothing here is saved, and your own game stays just as you left it.',back:'Go to the full game (Chinese)',
+  next:'Finish the preview',
+  end:{title:'Thank you for playing!',text:'That is the end of the English preview.\nIn the full game there are new neighbors, night shifts, rooms to visit and islands past the clouds. For now, the rest is in Chinese only.'},
+  parts:{
+    day1:{name:'Play the first day',note:'8 cups of coffee, no timer'}}}};
