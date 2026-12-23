@@ -1236,25 +1236,27 @@ function lightWant(id){if(NIGHT.on)return !DAY.over&&budWant(id);return DAY.over
 function faroDay(){return !NIGHT.on&&!!(LGT.s===4&&DAY.n>LGT.d||LGT.s===5||LGT.s===6&&(DAY.n===LGT.d||CLOCK.dayIn===5));}
 // 雲橋在的日子（白天到打烊後、開始夜間營業之前）可以走去燈塔島
 function isleOpen(){return LGT.s===6&&faroDay();}
-// 烤爐島：點過燈塔島的大燈兩天後，Pip 收到師傅的信。第一次的雲橋會一直等到去過為止，之後每季第 2 天再來
-function ovenReady(){return V.oven.s===0&&V.isle.lit>0&&DAY.n>=V.isle.lit+OVEN.wait&&npcOf('pip').state==='resident';}
+// 烤爐島、三色島、燈芽島各跟著一位居民，彼此沒有先後：送他滿 need 杯，他就會有話想說。試玩時只算正在試玩的那座島
+function landReady(id,D,who){const n=npcOf(who);return V[id].s===0&&n.state==='resident'&&n.served>=D.need&&!(TRY&&TRY.id!==id);}
+// 烤爐島：送 Pip 滿 OVEN.need 杯，她會收到師傅的信。第一次的雲橋會一直等到去過為止，之後每季第 2 天再來
+function ovenReady(){return landReady('oven',OVEN,'pip');}
 function ovenWant(id){return id==='pip'&&(V.oven.s===2||ovenReady());}
 function ovenOpen(){const v=V.oven;return !NIGHT.on&&(v.s===1||v.s>1&&(DAY.n===v.d||CLOCK.dayIn===2));}
 function mateAlong(id){return V[id].s>=3&&DAY.over&&!(id==='milk'&&NIGHT.on);}   // 打烊以後去，那座島的老朋友（烤爐島是 Pip、三色島是 Juno、燈芽島是 Lulu、奶泡雲是 Mori）會一起在島上（Mori 晚上要睡覺）
 function ovenDone(){if(V.oven.s>=3&&!VISITS.pip.later.includes(OVEN.later[0]))VISITS.pip.later.push(...OVEN.later);}
-// 三色島：烤爐島的可頌交給 Pip，過 HUE.wait 天，Juno 會收到一張白紙。拿著顏料盒的時候雲橋每個白天都在，之後每季第 3 天再來
-function hueReady(){return V.hue.s===0&&V.oven.s===3&&DAY.n>=V.oven.d+HUE.wait&&npcOf('juno').state==='resident';}
+// 三色島：送 Juno 滿 HUE.need 杯，她會收到一張白紙。拿著顏料盒的時候雲橋每個白天都在，之後每季第 3 天再來
+function hueReady(){return landReady('hue',HUE,'juno');}
 function hueWant(id){return id==='juno'&&(V.hue.s===2||hueReady());}
 function hueOpen(){const v=V.hue;return !NIGHT.on&&(v.s===1||v.s>1&&(DAY.n===v.d||CLOCK.dayIn===3));}
 function hueDone(){if(V.hue.s>=3&&!VISITS.juno.later.includes(HUE.later[0]))VISITS.juno.later.push(...HUE.later);}
-// 燈芽島：三色島的線稿交給 Juno，過 BUD.wait 天，Lulu 的小夜燈會一直眨眼睛（她只在夜間營業時出門）。雲橋只有打烊後和夜間營業時才在：拿著小夜燈的時候每晚都有，之後每季第 6 天再來
-function budReady(){return V.bud.s===0&&V.hue.s===3&&DAY.n>=V.hue.d+BUD.wait&&npcOf('lulu').state==='resident';}
+// 燈芽島：送 Lulu 滿 BUD.need 杯，她的小夜燈會一直眨眼睛（她只在夜間營業時出門）。雲橋只有打烊後和夜間營業時才在：拿著小夜燈的時候每晚都有，之後每季第 6 天再來
+function budReady(){return landReady('bud',BUD,'lulu');}
 function budWant(id){return id==='lulu'&&(V.bud.s===2||budReady());}
 function budOpen(){const v=V.bud;return (NIGHT.on||DAY.over)&&(v.s===1||v.s>1&&(DAY.n===v.d||CLOCK.dayIn===6));}
 function budDone(){if(V.bud.s>=3&&!VISITS.lulu.later.includes(BUD.later[0]))VISITS.lulu.later.push(...BUD.later);}
 const lampOut=()=>V.bud.s===1||V.bud.s===2;   // Lulu 的小夜燈出門了（在小泡身上）
-// 奶泡雲：小夜燈還給 Lulu，過 MILK.wait 天，小雲飛來噴泉邊等著（不用雲橋）。拿著舊杯子的時候每天都在，之後每季第 1 天再來；白天晚上都可以去
-function milkReady(){return V.milk.s===0&&V.bud.s===3&&DAY.n>=V.bud.d+MILK.wait;}
+// 奶泡雲：前面四座島都去過（要帶回來的東西也交給居民了），過 MILK.wait 天，小雲飛來噴泉邊等著（不用雲橋）。拿著舊杯子的時候每天都在，之後每季第 1 天再來；白天晚上都可以去
+function milkReady(){const {isle:a,oven:b,hue:c,bud:d}=V;return V.milk.s===0&&a.lit>0&&[b,c,d].every(v=>v.s===3)&&DAY.n>=Math.max(a.lit,b.d,c.d,d.d)+MILK.wait;}
 function milkWant(id){return id==='mori'&&(V.milk.s===2||milkReady());}
 function milkOpen(){const v=V.milk;return v.s===1||v.s>1&&(DAY.n===v.d||CLOCK.dayIn===1);}
 function milkDone(){if(V.milk.s>=3&&!VISITS.mori.later.includes(MILK.later[0]))VISITS.mori.later.push(...MILK.later);}
@@ -1515,6 +1517,7 @@ function pickSnack(k,d){if(!SNACKS[k]||SNACKS[k].lv>UP.snack)return;
   if(d<0){const i=snacks.lastIndexOf(k);if(i<0)return;snacks.splice(i,1);}
   else{if(snacks.length>=snackMax){const o=snacks.filter(x=>x!==k);if(!o.length)return;const c=x=>o.filter(y=>y===x).length;snacks.splice(snacks.lastIndexOf(o.reduce((a,x)=>c(x)>=c(a)?x:a,o[0])),1);}snacks.push(k);}
   renderTray();renderSnacks();save();chime([d>0?784:587]);}
+const LAND_OF={pip:[OVEN,ovenReady,()=>ovenSync()],juno:[HUE,hueReady,()=>hueSync()],lulu:[BUD,budReady,()=>budSync()]};   // 送滿 need 杯，就會說起他的島
 function deliver(n){
   if(n.state==='arriving'){welcome(n);return;}
   if(handleSpecial(n))return;
@@ -1564,6 +1567,7 @@ function deliver(n){
   if(canVisit(n.id)&&!V[n.id].inv){V[n.id].inv=true;sayKeep(n,VISITS[n.id].invite,4.2);toast(`${n.name} 邀你打烊後去家裡坐坐`,3.4);}
   if(planNo0){prunePlan();if(!PLAN.length&&DAY.done<DAY.total)toast('這趟安排的都送完了！');}
   if(DAY.done>=DAY.total){DAY.over=true;DAY.overT=2.2;setTimeout(drinkLeftovers,1300);}   // 送完最後一杯，稍等一下把多的喝掉
+  {const [D,ready,sync]=LAND_OF[n.id]||[];if(D&&n.served===D.need&&ready()&&lightWant(n.id)){toast(NIGHT.on?D.startNight:D.start,3.8);sync();renderReqs();}}   // 剛好送滿：他馬上有話想說，遠方的島也看得到了
   save();
   chime(h>=5?[659,784,988,1319,1568]:h>=3?[659,784,988,1319]:[659,784,988]);
   for(let j=0;j<Math.min(h,6);j++)heart(n.g.position,j);}
@@ -1779,14 +1783,24 @@ function reqStatus(r){if(r.done)return '完成';
 function renderReqs(){const d=REQS.filter(r=>r.done).length;$('reqN').textContent=`${d}/${REQS.length}`;
   $('reqList').innerHTML=REQS.length?REQS.map(r=>`<li class="${r.done?'done':''}"><b>${r.done?'✓':'○'}</b> ${r.text}<small>${reqStatus(r)}</small></li>`).join(''):'<li>今天沒有委託</li>';
   for(const [h,t] of [[milkHint(true),MILK.title],[budHint(true),BUD.title],[hueHint(true),HUE.title],[ovenHint(true),OVEN.title],[lightHint(true),LIGHT.title]])if(h)$('reqList').insertAdjacentHTML('afterbegin',`<li class="story"><b>★ ${t}</b> ${h}</li>`);}
-function reqHint(){
+// 手上有東西要還、委託做完了可以交：先提醒這個
+function reqTodo(){
   if(CARRY)return `把${CARRY.label}拿去還給 ${nameOf(CARRY.target)}`;
   for(const r of REQS){if(r.done)continue;
     if(r.type==='fetch'&&r.got>=r.need)return `把${r.label}拿去給 ${nameOf(r.who)}`;
     if(r.type==='visit'&&r.seen)return `回去告訴 ${nameOf(r.who)}`;
     if(r.type==='multi'&&r.parts.every(q=>q.got>=q.need))return `把東西拿去給 ${nameOf(r.who)}`;
     if(r.type==='letter'&&r.stage===1)return `把信交給 ${nameOf(r.to)}`;}
-  return lightHint()||ovenHint()||hueHint()||budHint()||milkHint();}
+  return '';}
+function reqHint(){return reqTodo()||storyNow().h;}
+// 燈塔和小島的事可能同時有好幾件，底部提示（h）和箭頭（to）一次只帶一件：
+// Faro 在等、燈塔島的橋今天才有 → 手上有東西要交給居民 → 燈塔的故事 → 已經答應要去的島 → 有人有話想說 → 現在還不能做的只提醒。全部列在委託清單
+const STORY=[['oven','pip',ovenHint,ovenOpen],['hue','juno',hueHint,hueOpen],['bud','lulu',budHint,budOpen],['milk','mori',milkHint,milkOpen]];
+function storyNow(){const at=s=>S.find(o=>o.s===s&&o.to),L=lightHint(),who=['vega','mori'][LGT.s],
+    light={h:L,to:LGT.s===5?npcOf('mori'):who&&lightWant(who)?npcOf(who):null},
+    S=STORY.map(([id,who,hint,open])=>({s:V[id].s,h:hint(),to:V[id].s===1?open()?DOORS[id]:null:lightWant(who)?npcOf(who):null})).filter(o=>o.h);
+  if(L&&(LGT.s===6||LGT.s>3&&!DAY.over))return light;
+  return at(2)||(L&&LGT.s<3&&!NIGHT.on&&!DAY.over?light:null)||at(1)||at(0)||(L?light:S[0])||{h:'',to:null};}
 
 // ---- 隨機小事件 ----
 const EVENT={kind:null,done:true,armed:false};let CARRY=null;
@@ -1825,8 +1839,8 @@ function handleSpecial(n){let done=false;
     else if(r.type==='letter'){
       if(r.stage===0&&n.id==='pom'){r.stage=1;sayKeep(n,'這封信拜託你了！快遞！呃，是平信！',3.6);toast(`收到一封要給 ${nameOf(r.to)} 的信`);renderReqs();done=true;}
       else if(r.stage===1&&n.id===r.to){completeReq(r,n,pick(SECRETS[n.id]||['謝謝你送信來！']));done=true;}}}
-  if(done){if(n.order&&tray.some(c=>c.d===n.order))return false;save();return true;}
-  return lightTalk(n);}
+  const cup=n.order&&tray.some(c=>c.d===n.order);if(done){if(cup)return false;save();return true;}
+  return cup?false:lightTalk(n);}   // 手上有他點的飲料：先交給他，再聽他說
 
 /* ---------- 打烊 ---------- */
 // 今天的訂單都送完了，托盤上還有做多、做錯沒人要的飲料：小泡自己喝掉（打烊小結會記一筆）
@@ -1878,10 +1892,11 @@ function newDay(first){
   NPCS.forEach(n=>{if(n.state==='resident'&&BIRTH[n.id]===CLOCK.doy)toast(`今天是 ${n.name} 的生日！送飲料心意加倍`,3.6);});
   if(REQS.length&&TUT.off)toast(`週報旁邊貼了 ${REQS.length} 張委託`,3);
   if(DAY.n<=2&&TUT.off)toast('早上咖啡店還沒開，可以先四處逛逛、撿清晨的露水。準備好了到門口翻牌開店',5);
-  if(lightReady())toast(LIGHT.start,3.6);faroSync();if(isleOpen()&&!V.isle.lit)toast(ISLE.invite,4.6);if(ovenReady())toast(OVEN.start,3.8);ovenSync();if(ovenOpen()&&V.oven.s>1)toast(OVEN.invite,4.2);
-  if(hueReady())toast(HUE.start,3.8);hueSync();if(hueOpen()&&V.hue.s>1)toast(HUE.invite,4.2);
-  if(budReady())toast(BUD.start,3.8);if(V.bud.s>1&&CLOCK.dayIn===6)toast(BUD.invite,4.2);
-  if(milkReady())toast(MILK.start,3.8);milkSync();if(V.milk.s>1&&milkOpen())toast(MILK.invite,4.2);
+  {const D=[[lightReady,LIGHT],[ovenReady,OVEN],[hueReady,HUE],[budReady,BUD],[milkReady,MILK]].find(([f])=>f());if(D)toast(D[1].start,3.8);}   // 好幾位都有話想說時，早上只說一位
+  faroSync();if(isleOpen()&&!V.isle.lit)toast(ISLE.invite,4.6);ovenSync();if(ovenOpen()&&V.oven.s>1)toast(OVEN.invite,4.2);
+  hueSync();if(hueOpen()&&V.hue.s>1)toast(HUE.invite,4.2);
+  if(V.bud.s>1&&CLOCK.dayIn===6)toast(BUD.invite,4.2);
+  milkSync();if(V.milk.s>1&&milkOpen())toast(MILK.invite,4.2);
   checkArrivals('day');save();}
 function startNight(){
   NIGHT.on=true;Object.assign(DAY,{total:4,spawned:0,done:0,earned:0,liked:0,items:0,pages:0,drank:0,over:false,overT:0,open:true,closed:false,bonus:0});
@@ -1933,7 +1948,7 @@ function objective(){
   const can=NPCS.filter(n=>n.order&&tray.some(c=>c.d===n.order));
   if(can.length){can.sort((a,b)=>a.ip.distanceTo(pos)-b.ip.distanceTo(pos));return can[0];}
   if(needed().length&&(tray.length<cap||trayStuck()))return MACH;
-  return V.oven.s===1&&ovenOpen()?DOORS.oven:V.oven.s===2&&ovenWant('pip')?npcOf('pip'):V.hue.s===1&&hueOpen()?DOORS.hue:V.hue.s===2&&hueWant('juno')?npcOf('juno'):V.bud.s===1&&budOpen()?DOORS.bud:V.bud.s===2&&NIGHT.on&&lightWant('lulu')?npcOf('lulu'):V.milk.s===1&&milkOpen()?DOORS.milk:V.milk.s===2&&lightWant('mori')?npcOf('mori'):null;}   // 沒有別的事了：帶路去小島、把可頌拿給 Pip、把畫拿給 Juno、把小夜燈還給 Lulu、把那杯雲拿給 Mori
+  return reqTodo()?null:storyNow().to;}   // 沒有別的事了：帶路去小島、去找有話想說的居民、把帶回來的東西交給他
 
 /* ---------- 安排這趟：自己選送給誰、先後順序（規則在 plan.js）。不安排就跟著箭頭走 ---------- */
 function wantOf(n){return {id:n.id,d:n.order,rq:n.reqC&&!n.reqC.done&&(!NIGHT.on||n.reqC.d===n.order)?{d:n.reqC.d,top:n.reqC.top}:null,liked:c=>isLiked(n,c)};}
@@ -2692,6 +2707,7 @@ function fadeTo(fn){VISIT.busy=true;target=null;targetIt=null;$('fade').classLis
 function visitState(n){n=n||{served:0,reqN:0};return {use:HS.use,gifts:HS.gifts,served:n.served,req:n.reqN,season:CLOCK.season,weather:CLOCK.weather,night:NIGHT.on,letter:MAIL.day>0,crooked:V.oven.s>=3,bud:V.bud.s,milk:V.milk.s,lampOut:lampOut(),who:residents().map(o=>o.id),up:UP,dusk:envT>0.8,dim:NIGHT.on||ISL.dim};}
 function enterRoom(id){if(VISIT.busy||VISIT.room)return;fadeTo(()=>{
   const L=LAND[id],isle=!!L,R=isle?L.get():Rooms.get(id),home=id==='home';if(!R.items){if(isle)landItems(R,id,L.items(R));else roomItems(R,id);}if(isle)VISIT.id=id;   // isle＝走雲橋去的小島
+  if(LGT.s===5&&Math.hypot(DOORS[id].ip.x-pos.x,DOORS[id].ip.z-pos.z)>4)faroSync();   // Faro 正跟著走：走到橋邊才去的話，他在橋邊等小泡回來；從打烊小結直接過去的話，他先回觀景台等
   if(home){VISIT.id=id;homeCome();}const n=hostOf(id);
   R.dress(visitState(n));R.peek=new Set();
   VISIT.back={yaw,pitch,dist,tray:P.tray.visible,...(n?{pos:[...n.pos],ry:n.g.rotation.y,ctable:n.ctable,station:n.station}:{})};
@@ -3799,7 +3815,7 @@ function step(){
   renderer.autoClear=false;renderer.clearDepth();renderer.render(overlay,camera);renderer.autoClear=true;
   requestAnimationFrame(step);}
 document.fonts?.ready.then(()=>{NPCS.forEach(n=>n.bkey='redraw');labelTxt='';signs.forEach(s=>{s.m.material.map=textTex(...s.args);s.m.material.needsUpdate=true;});});
-window.__game={TRY,Snack,SNACKS,SNACK_LOVE,snackKinds,snackGuests,pickSnack,CASE_G,trayPlan,takeSnack,get snacks(){return snacks;},get snackMax(){return snackMax;},AUTO,Walk,canPlan,autoStart,autoStop,autoToggle,autoCost,autoOk,SET,walk(x,z){target=new THREE.Vector3(x,0,z);targetIt=null;stuck=0;},MILK,MILKS,Milk,MILK_CAM,get MILKW(){return MILKW;},get PUFF(){return PUFF;},milkOpen,milkReady,milkWant,milkSync,milkTo,milkHint,BUD,BUDS,Bud,BUD_CAM,get BUDW(){return BUDW;},LGATE,budOpen,budReady,budWant,budSync,budTo,budHint,get WICK(){return WICK;},HUE,HUES,Hue,HUE_CAM,get HUEW(){return HUEW;},HGATE,hueOpen,hueReady,hueWant,hueSync,get NIB(){return NIB;},hueTo,OVEN,OVS,LAND,Oven,WIND,FGATE,ovenOpen,ovenSync,ovenWant,ovenReady,get RYE(){return RYE;},gapOf,SQ,inWall,canStand,onDeck,heightAt,OUT_SPOTS,IN_SPOTS,NIGHT_SPOTS,DEW_SPOTS,FETCH_SPOTS,ISL,ISLE,V,isleOpen,isleZone,LH,INR,BODY,get FX(){return fx;},P,LGT,SCN,LIGHT,get FARO(){return FARO;},LAMPS,Light,faroSync,lightWant,deckAt,set envT(v){envT=v;},setHearts(v){hearts=v;$('hearts').textContent=v;},HS,FURN,homeGuest,homeSleep,newDay,TUT,lineOf,CLOCK,showLook,MAIL,EASEL,DCAM,mailReady,view(p,d){pitch=p;dist=d;},get yaw(){return yaw;},set yaw(v){yaw=v;},VISIT,V,DOORS,TALK,enterRoom,leaveRoom,lookOf,Rooms,showDaySummary,interact,get nearest(){return nearest;},renderer,camera,bubbleLines,get NEWS(){return NEWS;},buy,decoNews,decoLine,wrapText,npcChat,npcOut,PLAN,openPlan,planState,handleSpecial,onSpecial,reqCredit,renderBook,PAIR_CD,openShop,OPEN_SIGN,REQS,EVENT,STATS,genReqs,triggerEvent,checkArrivals,residents,COL,ROUTES,NEWPATHS,TREES,DECK,pos,NPCS,tray,MACH,objective,UP,DAY,INV,ITEMS,CLOCK,NIGHT,startNight,newDay,setClock,applySeason,deliver,brew,TOPS};
+window.__game={TRY,storyNow,reqHint,objective,Snack,SNACKS,SNACK_LOVE,snackKinds,snackGuests,pickSnack,CASE_G,trayPlan,takeSnack,get snacks(){return snacks;},get snackMax(){return snackMax;},AUTO,Walk,canPlan,autoStart,autoStop,autoToggle,autoCost,autoOk,SET,walk(x,z){target=new THREE.Vector3(x,0,z);targetIt=null;stuck=0;},MILK,MILKS,Milk,MILK_CAM,get MILKW(){return MILKW;},get PUFF(){return PUFF;},milkOpen,milkReady,milkWant,milkSync,milkTo,milkHint,BUD,BUDS,Bud,BUD_CAM,get BUDW(){return BUDW;},LGATE,budOpen,budReady,budWant,budSync,budTo,budHint,get WICK(){return WICK;},HUE,HUES,Hue,HUE_CAM,get HUEW(){return HUEW;},HGATE,hueOpen,hueReady,hueWant,hueSync,get NIB(){return NIB;},hueTo,OVEN,OVS,LAND,Oven,WIND,FGATE,ovenOpen,ovenSync,ovenWant,ovenReady,get RYE(){return RYE;},gapOf,SQ,inWall,canStand,onDeck,heightAt,OUT_SPOTS,IN_SPOTS,NIGHT_SPOTS,DEW_SPOTS,FETCH_SPOTS,ISL,ISLE,V,isleOpen,isleZone,LH,INR,BODY,get FX(){return fx;},P,LGT,SCN,LIGHT,get FARO(){return FARO;},LAMPS,Light,faroSync,lightWant,deckAt,set envT(v){envT=v;},setHearts(v){hearts=v;$('hearts').textContent=v;},HS,FURN,homeGuest,homeSleep,newDay,TUT,lineOf,CLOCK,showLook,MAIL,EASEL,DCAM,mailReady,view(p,d){pitch=p;dist=d;},get yaw(){return yaw;},set yaw(v){yaw=v;},VISIT,V,DOORS,TALK,enterRoom,leaveRoom,lookOf,Rooms,showDaySummary,interact,get nearest(){return nearest;},renderer,camera,bubbleLines,get NEWS(){return NEWS;},buy,decoNews,decoLine,wrapText,npcChat,npcOut,PLAN,openPlan,planState,handleSpecial,onSpecial,reqCredit,renderBook,PAIR_CD,openShop,OPEN_SIGN,REQS,EVENT,STATS,genReqs,triggerEvent,checkArrivals,residents,COL,ROUTES,NEWPATHS,TREES,DECK,pos,NPCS,tray,MACH,objective,UP,DAY,INV,ITEMS,CLOCK,NIGHT,startNight,newDay,setClock,applySeason,deliver,brew,TOPS};
 /* ---------- 試玩入口：選一段，直接上島（TRY 在程式最前面，文字與進度在 data.js 的 TRIAL） ---------- */
 function tryPanel(){$('tryText').textContent=TRY.D.text;$('tryParts').classList.remove('hidden');toggle('trial',true);}
 // 同一頁只開始一次；要換一段或重玩，就用乾淨的進度重新載入
