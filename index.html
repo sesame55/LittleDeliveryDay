@@ -206,6 +206,7 @@ import * as Bud from './bud.js';   // 燈芽島：種小夜燈的園丁 Wick 的
 import * as Milk from './milk.js';   // 奶泡雲（大咖啡杯、杯子屋、拉花、小鎮這一側的小雲）
 import * as Plan from './plan.js';   // 「安排這趟」的規則：杯子怎麼分給客人
 import * as Snack from './snacks.js';   // 點心：長相、小圖示、誰配哪一種
+import * as Book from './book.js';   // 咖啡簿的照片、集點卡、小圖案
 import * as Pass from './passport.js';   // 咖啡簿裡「小島護照」的印章長相
 import * as Walk from './walk.js';   // 「自動走」的規則：怎麼繞過房子和樹走到目的地
 import * as MC from './model-config.js';   // 模型設定：檔名清單、角色資料、各模型的擺放位置
@@ -1600,7 +1601,7 @@ function bookGo(step){const U=bookUnits();if(!U.length)return;
   const j=Math.max(0,Math.min(U.length-1,i+step));if(j===i)return;[BOOK.who,BOOK.half]=U[j];renderBook(step>0?'next':'prev');}
 // 作客小記：去過他家之後，看過的東西各記一句
 function visitNotes(n){const v=V[n.id];if(!v||!v.n&&!v.seen.length)return '';
-  return _t`<h3>作客小記</h3><small class="req">去過 ${VISITS[n.id].home} ${v.n} 次</small><ul>${v.seen.map(k=>`<li>${memoOf(n.id,k)}</li>`).join('')}</ul>`;}
+  return `<div class="memo"><h3>${_t('作客小記')}</h3><small class="req">${_t`去過 ${VISITS[n.id].home} ${v.n} 次`}</small><ul>${v.seen.map(k=>`<li>${memoOf(n.id,k)}</li>`).join('')}</ul></div>`;}
 // 小島護照：最後一個書籤，第 PASS.from 天起才有。每座島一格，第一次的故事走完就蓋章（isle 看 lit、其他看 s 和 d，不另外存檔）
 const PASS_IDS=['isle','oven','hue','bud','milk'],PASS_OPEN={isle:()=>isleOpen(),oven:()=>ovenOpen(),hue:()=>hueOpen(),bud:()=>budOpen()||!NIGHT.on&&V.bud.s>1&&CLOCK.dayIn===6,milk:()=>milkOpen()};
 const PASS_NEW=new Set();   // 剛蓋好、還沒翻開來看過的章（翻開時會蓋下去一次）
@@ -1619,21 +1620,23 @@ function passRow(id){const D=PASS[id],v=V[id],done=passDone(id),name=placeOf(id)
   const d=id==='isle'?v.lit:v.d,open=PASS_OPEN[id](),late=id==='bud'&&!NIGHT.on&&!DAY.over,give=id!=='isle'&&v.s===2?{oven:OVEN,hue:HUE,bud:BUD,milk:MILK}[id].hint[late?'giveDay':'give']:'';
   return `<div class="isl done${PASS_NEW.has(id)?' fresh':''}"><i class="st">${Pass.stamp(id,d?_t`第 ${d} 天`:'')}</i><div><b>${name}</b><small>${D.home}</small>${open?`<em>${late?PASS.tonight:PASS.today}</em>`:''}<p>${D.memo}</p><p class="req">${give||`${PASS.times(Math.max(1,v.n))} · ${D.back}`}</p></div></div>`;}
 function passPages(spread){const R=PASS_IDS.map(passRow),k=PASS_IDS.filter(passDone).length,
-  id=`<div class="pid"><i>${Pass.photo()}</i><div><b>${PASS.title}</b><small>${PASS.owner} · ${PASS.job}</small><p>${PASS.count(k,PASS_IDS.length)}</p></div></div>`;
+  id=`<div class="pid">${Book.photo('pass')}<div><b>${PASS.title}</b><small>${PASS.owner} · ${PASS.job}</small><p>${PASS.count(k,PASS_IDS.length)}</p></div></div>`;
   return spread?[`<div class="page who pass">${id}${R.slice(0,2).join('')}</div>`,`<div class="page who pass">${R.slice(2).join('')}</div>`]:[`<div class="page who pass">${id}<div class="mini" aria-hidden="true">${PASS_IDS.map(k=>`<i class="st${PASS_NEW.has(k)?' fresh':''}">${passDone(k)?Pass.stamp(k):Pass.blank(k)}</i>`).join('')}</div>${R.join('')}</div>`];}   // 手機一次一面：最上面先排一列小章，不用往下滑就看得到蓋了幾個
 function renderBook(turn){
   let total=0;const R=NPCS.filter(n=>n.state==='resident');
   const pages={};
   R.forEach(n=>{const items=n.story.map((s,i)=>{const need=STORY_AT[i];const ok=n.served>=need;if(ok)total++;
-    return ok?`<li>${s}</li>`:_t`<li class="lock">送到第 ${need} 杯解鎖</li>`;}).join('');
+    return `<li${ok?'':' class="lock"'}><i>${need}</i><span>${ok?s:_t`送到第 ${need} 杯解鎖`}</span></li>`;}).join('');
     const like=n.likeKnown?_t`最愛：${likeName(n)}`:n.hintHeard?_t`喜好線索：${n.hintTxt}`:_t('喜好：？？？');
     const bite=snackKnown(n)?_t`最愛的點心：${SNACKS[SNACK_LOVE[n.id]].name}`:_t('最愛的點心：？？？');
     // 委託的小故事：完成這位客人的委託累積到 REQ_STORY_AT 次解鎖
     const RS=REQ_STORIES[n.id];const req=RS?RS.map((s,i)=>{const need=REQ_STORY_AT[i];const ok=n.reqN>=need;if(ok)total++;
-      return ok?`<li>${s}</li>`:_t`<li class="lock">完成 ${need} 次委託解鎖</li>`;}).join(''):'';
-    const bd=BIRTH[n.id];
-    pages[n.id]=[_t`<div class="page who"><b>${n.name}</b><small>已送 ${n.served} 杯 · 生日：${SEASONS[Math.floor((bd-1)/7)].name}季第 ${(bd-1)%7+1} 天</small><div class="like">${like}</div><div class="like">${bite}</div><h3>小故事</h3><ul>${items}</ul></div>`,
-      RS?_t`<div class="page who"><h3>委託的小故事</h3><small class="req">已完成 ${n.reqN} 次委託</small><ul>${req}</ul>${visitNotes(n)}</div>`:_t`<div class="page who blank"><p>這一頁還空著。<br>也許哪天 ${n.name} 會有事情想拜託你。</p></div>`];});
+      return `<li${ok?'':' class="lock"'}><i>${need}</i><span>${ok?s:_t`完成 ${need} 次委託解鎖`}</span></li>`;}).join(''):'';
+    const bd=BIRTH[n.id],D=DRINKS[n.likeDrink],tp=TOPS[n.like],sk=snackKnown(n)?SNACK_LOVE[n.id]:'';
+    pages[n.id]=[`<div class="page who"><div class="rh">${Book.photo(n.id)}<div><b>${n.name}</b><small>${_t`生日：${SEASONS[Math.floor((bd-1)/7)].name}季第 ${(bd-1)%7+1} 天`}</small>
+        <div class="like">${n.likeKnown?Book.drink(D?D.band:'#c98a5b',tp?tp.col:SEASONS[CLOCK.season].top.col,!tp):Book.drink()}<span>${like}</span></div><div class="like">${sk?Snack.icon(sk):Book.plate()}<span>${bite}</span></div></div></div>
+      <div class="pts"><small>${_t`已送 ${n.served} 杯`}</small>${Book.cups(n.served,STORY_AT)}</div><h3>${_t('小故事')}</h3><ul>${items}</ul></div>`,
+      `<div class="page who${RS?'':' blank'}">${RS?`<h3>${_t('委託的小故事')}</h3><small class="req">${_t`已完成 ${n.reqN} 次委託`}</small><ul>${req}</ul>${visitNotes(n)}`:`<p>${_t`這一頁還空著。<br>也許哪天 ${n.name} 會有事情想拜託你。`}</p>`}${Book.mark(n.id)}</div>`];});
   $('bookN').textContent=total+'/'+residents().reduce((a,n)=>a+STORY_AT.length+(REQ_STORIES[n.id]?REQ_STORY_AT.length:0),0);
   if(!R.length){$('bookList').innerHTML=_t('<div class="page who blank"><p>還沒有客人。</p></div>');$('bookTabs').innerHTML='';$('bookPg').textContent='';return;}
   if(!(BOOK.who==='pass'&&passOn())&&!R.some(n=>n.id===BOOK.who)){BOOK.who=R[0].id;BOOK.half=0;}
@@ -1641,7 +1644,7 @@ function renderBook(turn){
   const L=$('bookList');L.classList.toggle('spread',spread);
   L.innerHTML=spread?P2.join(''):P2[BOOK.half];L.style.setProperty('--tab',BOOK_COL[BOOK.who]||'#c9b28c');$('bookTip').innerHTML=BOOK.who==='pass'?PASS.tip:BOOK.tip;if(BOOK.who==='pass'&&!$('book').classList.contains('hidden'))PASS_NEW.clear();
   if(turn){L.classList.remove('turn-next','turn-prev');void L.offsetWidth;L.classList.add('turn-'+turn);}
-  $('bookTabs').innerHTML=[...R,...passOn()?[{id:'pass',name:PASS.title}]:[]].map(n=>`<button type="button" role="tab" data-who="${n.id}" aria-selected="${n.id===BOOK.who}" style="--c:${BOOK_COL[n.id]||'#c9b28c'}">${n.name}</button>`).join('');
+  $('bookTabs').innerHTML=[...R,...passOn()?[{id:'pass',name:PASS.title}]:[]].map(n=>`<button type="button" role="tab" data-who="${n.id}" aria-selected="${n.id===BOOK.who}" style="--c:${BOOK_COL[n.id]||'#c9b28c'}" aria-label="${n.name}">${Book.face(n.id)}<span>${n.name}</span></button>`).join('');
   const U=bookUnits(),i=U.findIndex(([id,h])=>id===BOOK.who&&(spread||h===BOOK.half));
   $('bookPg').textContent=`${i+1} / ${U.length}`;$('bookPrev').disabled=i<=0;$('bookNext').disabled=i>=U.length-1;}
 $('bookTabs').addEventListener('click',e=>{const b=e.target.closest('[data-who]');if(!b||b.dataset.who===BOOK.who&&BOOK.half===0)return;
@@ -2180,7 +2183,7 @@ cv.addEventListener('wheel',e=>{e.preventDefault();dist=Math.min(24,Math.max(7,d
 
 const PANELS=['help','book','shop','tops','snacks','day','menu','reqs','plan','look','furn','trial'];let autoSaveT=5;
 function toggle(id,force){const el=$(id);const open=force||el.classList.contains('hidden');
-  PANELS.forEach(k=>$(k).classList.add('hidden'));if(open){el.classList.remove('hidden');if(id==='book')renderBook();if(id==='shop')renderShop();if(id==='furn'){FURN.pre=HS.use[FURN.slot];renderFurn();}}}
+  PANELS.forEach(k=>$(k).classList.add('hidden'));if(open){el.classList.remove('hidden');if(id==='book'){Book.font();renderBook();}if(id==='shop')renderShop();if(id==='furn'){FURN.pre=HS.use[FURN.slot];renderFurn();}}}
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>$(b.dataset.close).classList.add('hidden')));
 $('helpBtn').addEventListener('click',()=>toggle('help'));
 $('bookBtn').addEventListener('click',()=>toggle('book'));

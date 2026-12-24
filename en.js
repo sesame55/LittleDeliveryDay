@@ -147,10 +147,10 @@ export const TEXT={
 '委託＋':'Request: ','最愛＋':'Loves: ','{0}＋{1}':'{0} + {1}','有話想說':'Can we talk?',
 
 // ---- 咖啡簿 ----
-'<li class="lock">送到第 {0} 杯解鎖</li>':n=>`<li class="lock">Unlocks at ${num(n,'cup')}</li>`,'<li class="lock">完成 {0} 次委託解鎖</li>':n=>`<li class="lock">Unlocks at ${num(n,'request')}</li>`,
+'送到第 {0} 杯解鎖':n=>`Unlocks at ${num(n,'cup')}`,'完成 {0} 次委託解鎖':n=>`Unlocks at ${num(n,'request')}`,
 '最愛：{0}':a=>`Loves ${low(a)}`,'最愛的點心：{0}':a=>`Favorite pastry: ${low(a)}`,'最愛的點心：？？？':'Favorite pastry: ???','喜好線索：{0}':'Hint: {0}','喜好：？？？':'Favorite: ???',
-'<div class="page who"><b>{0}</b><small>已送 {1} 杯 · 生日：{2}季第 {3} 天</small><div class="like">{4}</div><div class="like">{5}</div><h3>小故事</h3><ul>{6}</ul></div>':(a,b,c,d,e,f,g)=>`<div class="page who"><b>${a}</b><small>${num(b,'cup')} · Birthday: ${c}, day ${d}</small><div class="like">${e}</div><div class="like">${f}</div><h3>Stories</h3><ul>${g}</ul></div>`,
-'<div class="page who"><h3>委託的小故事</h3><small class="req">已完成 {0} 次委託</small><ul>{1}</ul>{2}</div>':(a,b,c)=>`<div class="page who"><h3>Request stories</h3><small class="req">${num(a,'request')} done</small><ul>${b}</ul>${c}</div>`,
+'生日：{0}季第 {1} 天':'Birthday: {0}, day {1}','已送 {0} 杯':n=>num(n,'cup'),'小故事':'Stories',
+'委託的小故事':'Request stories','已完成 {0} 次委託':n=>`${num(n,'request')} done`,
 '咖啡簿多了一頁：{0} 的委託小故事':'New journal page: a request story with {0}',
 
 // ---- 小店 ----
