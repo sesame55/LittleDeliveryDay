@@ -14,7 +14,7 @@ import { fileURLToPath, pathToFileURL } from 'url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIR = process.env.MODELS_DIR || path.join(ROOT, 'models');
-const MC = await import(pathToFileURL(path.join(ROOT, 'model-config.js')).href);
+const MC = await import(pathToFileURL(path.join(ROOT, 'js', 'model-config.js')).href);
 
 // 只讀 GLB 開頭的 JSON（模型的結構說明），不用解壓縮，很快
 function readJSON(file) {

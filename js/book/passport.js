@@ -1,5 +1,5 @@
 // 小小送貨日：咖啡簿裡「小島護照」的印章長相（SVG 字串，不載入任何圖檔）。
-// 每座島一種外框和圖案，只用一種墨色；座標是 120×120。哪座島蓋了章、旁邊寫什麼由 index.html 的 passInfo 決定，文字在 data.js 的 PASS。
+// 每座島一種外框和圖案，只用一種墨色；座標是 120×120。哪座島蓋了章、旁邊寫什麼由 main.js 的 passRow 決定，文字在 data.js 的 PASS。
 
 // 花瓣形的外框：n 個小圓弧繞一圈
 function scallop(n,r){const p=i=>{const a=i/n*Math.PI*2-Math.PI/2;return `${(60+Math.cos(a)*r).toFixed(1)} ${(60+Math.sin(a)*r).toFixed(1)}`;},k=(Math.PI*r/n*1.02).toFixed(1);

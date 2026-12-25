@@ -1,5 +1,5 @@
 // 模型設定：models/ 裡每個 GLB 給誰用、放在哪裡。
-// 只放純資料（檔名、位置、大小），不放程式；index.html 用 import 取用，tools/check-models.mjs 也讀這份清單來檢查 models/。
+// 只放純資料（檔名、位置、大小），不放程式；main.js 用 import 取用，tools/check-models.mjs 也讀這份清單來檢查 models/。
 //
 // 常見的改法：
 // - 從 Blender 重新匯出同名檔案 → 不用改這裡，雙擊 compress-models.bat 後重新整理遊戲就好。
