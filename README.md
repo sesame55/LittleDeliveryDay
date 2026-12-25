@@ -23,9 +23,9 @@
 | `js/rooms/` | 居民家和小泡的房間 |
 | `js/islands/` | 燈塔島、烤爐島、三色島、燈芽島、奶泡雲 |
 | `js/book/` | 咖啡簿和小島護照 |
-| `js/rules/` | 送貨順序、自動走的規則 |
+| `js/rules/` | 送貨順序、自動走、備份的規則 |
 | `models/`、`img/` | 3D 模型、圖片 |
-| `tools/` | 壓縮和檢查模型的工具（`compress-models.bat` 會用到） |
+| `tools/` | 壓縮和檢查模型（`compress-models.bat` 會用到）、拍照的工具 |
 | `docs/` | 玩法和建模的規劃文件 |
 
 ## 試玩入口

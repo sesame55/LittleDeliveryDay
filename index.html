@@ -3,17 +3,43 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>小小送貨日 原型</title>
+<title>小小送貨日</title>
+<meta name="description" content="在雲泊鎮當一天咖啡店店員：沖咖啡、加配料，慢慢送到幽靈客人手上。不用下載，打開就能玩。">
+<meta name="theme-color" content="#e9e6dc">
+<link rel="icon" href="img/icon.png"><link rel="apple-touch-icon" href="img/icon.png">
+<!-- 把網址貼到聊天室、社群時出現的預覽。圖片網址一定要寫完整 -->
+<meta property="og:type" content="website"><meta property="og:locale" content="zh_TW">
+<meta property="og:url" content="https://sesame55.github.io/LittleDeliveryDay/">
+<meta property="og:title" content="小小送貨日">
+<meta property="og:description" content="在雲泊鎮當一天咖啡店店員：沖咖啡、加配料，慢慢送到幽靈客人手上。">
+<meta property="og:image" content="https://sesame55.github.io/LittleDeliveryDay/img/cover.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet">
+<!-- 開場標題的手寫字（芫荽）：只下載用到的這幾個字 -->
+<link href="https://fonts.googleapis.com/css2?family=Iansui&display=swap&text=%E5%B0%8F%E9%80%81%E8%B2%A8%E6%97%A5" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
 </head>
-<body>
-<div id="load">正在擺桌椅、磨咖啡豆…</div>
+<body class="cover">
+<!-- 開場畫面：載入時是奶油色的底，模型都載好（.show）才看得到後面的小鎮；按「開始」後拿掉 -->
+<div id="load">
+  <svg class="logo" viewBox="0 0 560 170" role="img" aria-label="小小送貨日"><g aria-hidden="true">
+    <text x="58" y="112" font-size="84" transform="rotate(-7 58 90)">小</text><text x="142" y="116" font-size="84" transform="rotate(4 142 90)">小</text>
+    <text x="250" y="122" font-size="122" transform="rotate(-3 250 80)">送</text><text x="372" y="122" font-size="122" transform="rotate(3 372 80)">貨</text><text x="492" y="122" font-size="122" transform="rotate(-4 492 80)">日</text></g></svg>
+  <p id="loadSub">在雲泊鎮，慢慢送一杯咖啡</p>
+  <img id="loadPic" src="img/book/player.webp" width="150" height="150" alt="">
+  <div class="go">
+    <p id="loadTxt" role="status">正在擺桌椅、磨咖啡豆…</p>
+    <div id="loadBar"><i></i></div>
+    <button id="goBtn" class="act hidden" type="button"></button>
+    <button id="goNow" class="link hidden" type="button"></button>
+    <button id="goKeep" class="link hidden" type="button"></button>
+  </div>
+</div>
 <div id="stage"></div>
 
 <header class="hud top">
-  <div class="brand"><b>小小送貨日</b><span>雲泊鎮 · 原型 v0.14</span></div>
+  <div class="brand"><b>小小送貨日</b><span>雲泊鎮</span></div>
   <div class="right">
     <div class="stats">
       <span class="pill" id="dayPill">第 1 天 · 0/8</span>
@@ -44,7 +70,7 @@
     <dt class="kb"><kbd>T</kbd></dt><dd class="kb">自動走：第二天起，排好順序後讓小泡自己去送。按方向鍵就換你走</dd>
     <dt class="kb"><kbd>J</kbd></dt><dd class="kb">咖啡簿（含客人喜好）</dd>
     <dt class="kb"><kbd>B</kbd></dt><dd class="kb">小店：升級、布置小鎮</dd>
-    <dt class="kb">載入模型</dt><dd class="kb">選取 Blender 匯出的 char_player、char_mori、char_pip、char_vega、char_juno、char_lulu、char_pom 的 .glb 檔，換成精緻模型</dd>
+    <dt class="kb dev">載入模型</dt><dd class="kb dev">選取 Blender 匯出的 char_player、char_mori、char_pip、char_vega、char_juno、char_lulu、char_pom 的 .glb 檔，換成精緻模型</dd>
     <dt>點擊</dt><dd>走過去；點客人或咖啡機會自動互動</dd>
     <dt class="tc">搖桿</dt><dd class="tc">按住螢幕左半邊拖曳就能移動，越往外推走越快</dd>
     <dt class="tc">穿牆</dt><dd class="tc">點「穿牆」開始，再點一次停止；靈力用完會自動停</dd>
@@ -72,6 +98,7 @@
     <button type="button" data-go="soundBtn" id="menuSound">音效 開</button>
     <button type="button" data-go="qBtn" id="menuQ">畫質</button>
     <button type="button" data-go="helpBtn">操作說明</button>
+    <button type="button" data-go="keepBtn">備份進度</button>
   </div>
 </aside>
 
@@ -144,6 +171,21 @@
   <button id="homeGo" class="act wide alt" type="button"></button>
   <button id="nightBtn" class="act wide" type="button">夜間營業（4 杯）</button>
   <button id="dayNext" class="act wide alt" type="button">開始下一天</button>
+  <button id="dayKeep" class="link hidden" type="button"></button>
+</aside>
+<aside id="keep" class="panel center hidden" aria-label="備份進度">
+  <button class="x" type="button" data-close="keep" aria-label="關閉">×</button>
+  <h2>備份進度</h2>
+  <p>進度只存在這台裝置的瀏覽器裡。換手機，或清除瀏覽資料以前先留一份，之後就能接著玩。</p>
+  <p id="keepNow"></p>
+  <div class="two"><button id="keepFile" class="act" type="button">存成檔案</button><button id="keepCopy" class="act alt" type="button">複製文字</button></div>
+  <h3>讀回進度</h3>
+  <textarea id="keepText" rows="3" spellcheck="false" autocomplete="off" aria-label="備份文字" placeholder="把備份文字貼在這裡"></textarea>
+  <div class="two"><button id="keepPick" class="act sub2" type="button">選備份檔</button><button id="keepRead" class="act sub2" type="button">讀讀看</button></div>
+  <input id="keepIn" type="file" accept=".txt,text/plain" class="hidden">
+  <p id="keepMsg" role="status"></p>
+  <div id="keepAsk" class="two hidden"><button id="keepYes" class="act" type="button">換成這份</button><button id="keepNo" class="act sub2" type="button">先不要</button></div>
+  <button id="keepUndo" class="link hidden" type="button"></button>
 </aside>
 <aside id="look" class="panel center hidden" aria-label="看一看">
   <button class="x" type="button" data-close="look" aria-label="關閉">×</button>
@@ -175,18 +217,19 @@
     <p id="hint">跟著綠色箭頭走到<b>咖啡機</b></p>
   </div>
   <div class="side r tools">
-    <button id="modelBtn" type="button">載入模型</button>
+    <button id="modelBtn" class="dev" type="button">載入模型</button>
     <input id="modelFile" type="file" accept=".glb" multiple class="hidden">
     <button id="jumpBtn" type="button">跳</button>
     <button id="phaseBtn" type="button">穿牆（Shift）</button>
     <button id="qBtn" type="button">畫質 高</button>
     <button id="soundBtn" type="button">音效 開</button>
+    <button id="keepBtn" type="button">備份</button>
     <button id="helpBtn" type="button" aria-label="操作說明">?</button>
   </div>
 </footer>
 
 <script>
-setTimeout(()=>{const l=document.getElementById('load');if(l)l.textContent='Three.js 沒有載入成功，請確認網路後重新整理。'},15000);
+setTimeout(()=>{const l=document.getElementById('loadTxt');if(l&&!window.__game)l.textContent='Three.js 沒有載入成功，請確認網路後重新整理。'},15000);
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module" src="js/main.js"></script>
