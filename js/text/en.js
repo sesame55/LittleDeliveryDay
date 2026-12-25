@@ -196,7 +196,34 @@ export const TEXT={
 // ---- 打烊 ----
 '沒送出去的 {0} 杯，小泡自己喝掉了。暖呼呼的～':'Bubble drank the {0} leftover cups. So warm!','沒送出去的那杯，小泡自己喝掉了。暖呼呼的～':'Bubble drank the leftover cup. So warm!',
 '小泡的第 {0} 天打烊了':'Closing time, day {0}','送出 {0} 杯飲料':n=>`Delivered ${num(n,'drink')}`,'得到 {0} ♥':'Earned {0} ♥','，燈串加碼 +{0} ♥':', plus {0} ♥ from the string lights','猜中客人最愛 {0} 次':n=>`Guessed a favorite ${num(n,'time')}`,'撿到 {0} 個收集物':n=>`Picked up ${num(n,'little find')}`,'咖啡簿新增 {0} 頁':n=>`${num(n,'new journal page')}`,'沒送出去的 {0} 杯，小泡自己喝掉了':n=>`Bubble drank ${num(n,'leftover cup')}`,
-'直接睡覺':'Go to bed','{0}，開始第 {1} 天':'{0} and start day {1}'
+'直接睡覺':'Go to bed','{0}，開始第 {1} 天':'{0} and start day {1}',
+
+// ---- 坐下來休息、小鎮的回應 ----
+'長椅':'Bench',
+'鞦韆':'Swing',
+'坐一下':'Sit down',
+'盪鞦韆':'Swing',
+'站起來':'Stand up',
+'坐著休息，想坐多久都可以。按<b>方向鍵</b>就站起來':'Rest as long as you like. Press an <b>arrow key</b> to stand up',
+'坐著休息，想坐多久都可以。推<b>搖桿</b>就站起來':'Rest as long as you like. Push the <b>stick</b> to stand up',
+'噴泉的水落下來，又升上去。':'The water falls, and then it climbs again.',
+'風從麵包店那邊來，有奶油的味道。':'The breeze comes from the bakery. It smells like butter.',
+'鴿子低著頭，好像在找昨天掉的東西。':'The pigeons look down, as if they lost something yesterday.',
+'路燈先亮了一盞，其他的才跟上。':'One street lamp lights up first. The others follow.',
+'影子拉得好長，長到咖啡店門口。':'The shadows stretch all the way to the cafe door.',
+'雲海慢慢往後退，好像是小島在走。':'The clouds drift back, as if the island were moving.',
+'欄杆外面什麼都沒有，只有風。':'Past the railing there is nothing but wind.',
+'遠遠的，燈塔站在雲上。':'Far away, the lighthouse stands on the clouds.',
+'雲海染成橘色，一層一層的。':'The clouds turn orange, layer by layer.',
+'盪高一點，就看得到麵包店的屋頂。':'Swing a little higher and you can see the bakery roof.',
+'平常就飄著，盪起來還是不一樣。':'You float every day, but this still feels different.',
+'夕陽也跟著一上一下。':'The sunset goes up and down with you.',
+'有一隻鴿子停在你頭上。先別動。':'A pigeon landed on your head. Hold still.',
+'鴿子靠過來了。慢慢來，牠們就不怕了。':'The pigeons are coming closer. Take it slow and they won\'t be scared.',
+'慢慢走，牠們就不怕你了。':'Walk slowly and they won\'t be afraid of you.',
+'牠們只是嚇一跳，等一下就回來。':'They were only startled. They\'ll be back.',
+'牠們認得你了。':'They know you now.',
+'十二隻，都在。':'Twelve of them. All here.'
 };
 
 const CJK=/[\u3000-\u30ff\u3400-\u9fff\uff00-\uffef]/;

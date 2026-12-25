@@ -17,6 +17,8 @@ const COLS=[0xe59a86,0xf2cf7e,0x9cc3a0,0x8fb3d9,0xf4ecdc];
 const built={},TICK=[],HALO=[];
 let seasonNow=null;
 
+let swingG=null;
+export const swingAngle=()=>swingG?swingG.rotation.x:0;   // 鞦韆現在盪到幾度（小泡坐在上面時跟著動）
 export let easelG=null;   // 畫架整組（可以點）
 export function init(three,helpers){T=three;H=helpers;}
 // 買了（或讀檔）時呼叫：level＝目前等級。已經蓋好的不會重蓋
@@ -120,7 +122,7 @@ const BUILD={
     const s=new T.Group();s.userData.move=true;s.position.y=h;g.add(s);
     [-0.5,0.5].forEach(a=>{rod(V(a,0,0),V(a,-2.02,0),0.022,ROPE,s);for(let i=0;i<5;i++)H.sph(0.06,i%2?0xf6b8c8:0x9cc3a0,a,-0.35-i*0.33,0.03,s,8);});
     H.rbox(1.25,0.09,0.44,WOODD,0,-2.1,0,s,0.04);H.rbox(1.1,0.08,0.36,0xdf8f7a,0,-2.02,0,s,0.04);
-    let k=0.1;TICK.push((dt,o)=>{const near=Math.hypot(o.pos.x-x,o.pos.z-z)<3.4;k+=((near?0.42:0.1)-k)*Math.min(1,dt*1.2);s.rotation.x=Math.sin(o.time*1.75)*k;});
+    let k=0.1;swingG=s;TICK.push((dt,o)=>{const near=Math.hypot(o.pos.x-x,o.pos.z-z)<3.4;k+=((near?0.42:0.1)-k)*Math.min(1,dt*1.2);s.rotation.x=Math.sin(o.time*1.75)*k;});
     finish(g);},
 
   // 熱氣球：用繩子繫在麵包店旁的草地上，慢慢浮上浮下
