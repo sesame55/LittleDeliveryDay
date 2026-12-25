@@ -1,3 +1,6 @@
+# 只放在自己電腦上的東西：參考資料、Blender 腳本
 /data
-/tools/node_modules
 /blender
+
+# 安裝工具時自動產生的
+/tools/node_modules
