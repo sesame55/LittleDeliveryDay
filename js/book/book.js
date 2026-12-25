@@ -1,4 +1,4 @@
-// 小小送貨日：咖啡簿的長相——居民照片、最愛的小圖示、集點卡、每位居民的小圖案。只回傳 HTML／SVG 字串，內容（故事、杯數）由 index.html 的 renderBook 決定。
+// 小小送貨日：咖啡簿的長相——居民照片、最愛的小圖示、集點卡、每位居民的小圖案。只回傳 HTML／SVG 字串，內容（故事、杯數）由 main.js 的 renderBook 決定。
 // 照片是用遊戲裡的模型拍的（img/book/<id>.webp，240×240、背景透明），換了角色模型要重拍：見 tools/book-photos.mjs。
 
 const svg=(cls,w,h,b)=>`<svg class="${cls}" viewBox="0 0 ${w} ${h}" aria-hidden="true">${b}</svg>`;

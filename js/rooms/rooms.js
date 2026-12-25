@@ -1,11 +1,11 @@
 // 小小送貨日：居民家裡的房間（打烊後去作客時看到的）。
 // 每間房間是獨立的小場景（自己的燈光、地板、牆），進屋時小鎮暫停、不畫，出門再回來。
-// 這裡只管「長什麼樣子」；文字和對話在 data.js 的 VISITS，進出門與走動在 index.html 的「作客」區塊。
+// 這裡只管「長什麼樣子」；文字和對話在 data.js 的 VISITS，進出門與走動在 main.js 的「作客」區塊。
 // 座標是房間自己的（公尺）：x 左負右正、z 負的是後牆、鏡頭在 +z 那一側；地板高度 0。
-// 新增一間：BUILD 加一個函式，回傳 {seat, host, ...}，再到 data.js 的 VISITS 加文字、index.html 的 DOOR_AT 加門口位置。
+// 新增一間：BUILD 加一個函式，回傳 {seat, host, ...}，再到 data.js 的 VISITS 加文字、main.js 的 DOOR_AT 加門口位置。
 
 import * as Home from './home.js';   // 小泡自己的房間
-import {flash} from './lighthouse.js';   // 燈塔閃光的節奏（小鎮和每扇窗都一樣）
+import {flash} from '../islands/lighthouse.js';   // 燈塔閃光的節奏（小鎮和每扇窗都一樣）
 let T,H;
 const DEG=Math.PI/180,made={};
 export const PS=0.72;   // 屋裡（和燈塔島上）的人物縮成幾倍：角色直徑約 2.2 公尺，照原本大小兩個人就把房間塞滿了
