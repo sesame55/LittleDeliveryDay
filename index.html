@@ -78,7 +78,7 @@
 <aside id="book" class="panel hidden" aria-label="咖啡簿">
   <button class="x" type="button" data-close="book" aria-label="關閉">×</button>
   <h2>咖啡簿</h2>
-  <p>每位客人送到第 1、3、5、8、12 杯時，會多知道一點他的故事。</p>
+  <p id="bookTip">每位客人送到第 1、3、5、8、12 杯時，會多知道一點他的故事。</p>
   <div id="bookTabs" class="booktabs" role="tablist" aria-label="客人書籤"></div>
   <div id="bookList" class="bookpages"></div>
   <div class="booknav">
@@ -193,7 +193,7 @@ setTimeout(()=>{const l=document.getElementById('load');if(l)l.textContent='Thre
 import * as THREE from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import * as Parts from './movable.js';
-import {DRINKS,DK,TOPS,LIKES,SNACKS,SNACK_LOVE,SNACK_TALK,STORIES,BIRTH,STORY_AT,LINES,SEASONS,WEATHER,ITEMN,HOME_NAME,ARRIVALS,SECRETS,REQ_STORY_AT,REQ_STORIES,SPECIALS,PAIR_TALK,DECO_TALK,DECO_PAIR,VISITS,LETTER,MORE,CLOSE_AT,GUIDE,HOME,LIGHT,ISLE,OVEN,HUE,BUD,MILK,TRIAL} from './data.js';   // 文字與設定資料（台詞、故事、季節…）
+import {DRINKS,DK,TOPS,LIKES,SNACKS,SNACK_LOVE,SNACK_TALK,STORIES,BIRTH,STORY_AT,LINES,SEASONS,WEATHER,ITEMN,HOME_NAME,ARRIVALS,SECRETS,REQ_STORY_AT,REQ_STORIES,SPECIALS,PAIR_TALK,DECO_TALK,DECO_PAIR,VISITS,LETTER,MORE,CLOSE_AT,GUIDE,HOME,LIGHT,ISLE,OVEN,HUE,BUD,MILK,PASS,TRIAL} from './data.js';   // 文字與設定資料（台詞、故事、季節…）
 import * as Decor from './decor.js';   // 小店買的小鎮裝飾：長相、位置
 import * as Rooms from './rooms.js';   // 居民家裡的房間（打烊後作客）
 import * as Light from './lighthouse.js';   // 燈塔篇：閃光節奏、大燈、雲橋、Faro 的帽子
@@ -204,6 +204,7 @@ import * as Bud from './bud.js';   // 燈芽島：種小夜燈的園丁 Wick 的
 import * as Milk from './milk.js';   // 奶泡雲（大咖啡杯、杯子屋、拉花、小鎮這一側的小雲）
 import * as Plan from './plan.js';   // 「安排這趟」的規則：杯子怎麼分給客人
 import * as Snack from './snacks.js';   // 點心：長相、小圖示、誰配哪一種
+import * as Pass from './passport.js';   // 咖啡簿裡「小島護照」的印章長相
 import * as Walk from './walk.js';   // 「自動走」的規則：怎麼繞過房子和樹走到目的地
 import * as MC from './model-config.js';   // 模型設定：檔名清單、角色資料、各模型的擺放位置
 const DEG=Math.PI/180;   // 設定檔的角度用「度」，乘上 DEG 換成程式用的弧度
@@ -1575,16 +1576,36 @@ function interact(it){if(!it||VISIT.busy)return;if(SCN.on){if(it===SCN)scnTap();
 
 // 咖啡簿是一本書：每位客人一頁，上方的名字書籤點了直接翻到那位。
 // 電腦版一次攤開兩面（左：資料與故事，右：委託的小故事）；手機一次一面，按鈕或左右滑動翻頁
-const BOOK={who:null,half:0},BOOK_COL={mori:'#8fae92',pip:'#e3a77c',vega:'#8f93c9',juno:'#d98f7e',lulu:'#a9c98c',pom:'#7fa7c6'};
+const BOOK={who:null,half:0,tip:$('bookTip').innerHTML},BOOK_COL={mori:'#8fae92',pip:'#e3a77c',vega:'#8f93c9',juno:'#d98f7e',lulu:'#a9c98c',pom:'#7fa7c6',pass:'#53709a'};
 const bookSpread=()=>!document.body.classList.contains('touch')&&matchMedia('(min-width:701px)').matches;
 function bookUnits(){const out=[];NPCS.filter(n=>n.state==='resident').forEach(n=>{
-  if(bookSpread())out.push([n.id,0]);else{out.push([n.id,0]);if(REQ_STORIES[n.id])out.push([n.id,1]);}});return out;}
+  if(bookSpread())out.push([n.id,0]);else{out.push([n.id,0]);if(REQ_STORIES[n.id])out.push([n.id,1]);}});if(passOn())out.push(['pass',0]);return out;}
 function bookGo(step){const U=bookUnits();if(!U.length)return;
   let i=U.findIndex(([id,h])=>id===BOOK.who&&(bookSpread()||h===BOOK.half));if(i<0)i=0;
   const j=Math.max(0,Math.min(U.length-1,i+step));if(j===i)return;[BOOK.who,BOOK.half]=U[j];renderBook(step>0?'next':'prev');}
 // 作客小記：去過他家之後，看過的東西各記一句
 function visitNotes(n){const v=V[n.id];if(!v||!v.n&&!v.seen.length)return '';
   return `<h3>作客小記</h3><small class="req">去過 ${VISITS[n.id].home} ${v.n} 次</small><ul>${v.seen.map(k=>`<li>${memoOf(n.id,k)}</li>`).join('')}</ul>`;}
+// 小島護照：最後一個書籤，第 PASS.from 天起才有。每座島一格，第一次的故事走完就蓋章（isle 看 lit、其他看 s 和 d，不另外存檔）
+const PASS_IDS=['isle','oven','hue','bud','milk'],PASS_OPEN={isle:()=>isleOpen(),oven:()=>ovenOpen(),hue:()=>hueOpen(),bud:()=>budOpen()||!NIGHT.on&&V.bud.s>1&&CLOCK.dayIn===6,milk:()=>milkOpen()};
+const PASS_NEW=new Set();   // 剛蓋好、還沒翻開來看過的章（翻開時會蓋下去一次）
+function passOn(){return DAY.n>=PASS.from;}
+function passDone(id){return id==='isle'?V.isle.lit>0:V[id].s>1;}
+// 還沒蓋章的島，接下來要做什麼（回傳 [島名知不知道, 說明]）
+function passNext(id){const D=PASS[id],v=V[id],n=npcOf(D.who),shut=TRY&&TRY.id!==id,known=id==='isle'?LGT.s===6:v.s>0,L={oven:OVEN,hue:HUE,bud:BUD,milk:MILK}[id];
+  if(known)return [true,v.n>0?id==='isle'?D.lamp:PASS.half:id==='isle'?isleOpen()?ISLE.hint:D.back:id==='bud'&&!NIGHT.on&&!DAY.over?L.hint.goDay:L.hint.go];
+  if(id==='milk'){if(milkReady())return [false,L.hint.ask];const k=['isle','oven','hue','bud'].filter(k=>k==='isle'?!V.isle.lit:V[k].s<3).length;return [false,k?D.far(k):D.soon];}
+  if(n.state!=='resident')return [false,PASS.away];
+  const need=id==='isle'?LETTER.need:L.need;if(!(id==='isle'&&MAIL.day)&&n.served<need)return [false,PASS.cups(n.name,need-n.served)];
+  if(id==='isle')return [false,!MAIL.day?D.letter:LGT.s>0||lightReady()?lightHint(true)||D.dawn:D.wait];
+  return [false,shut?PASS.other:id==='bud'&&!NIGHT.on?L.hint.askDay:L.hint.ask];}
+function passRow(id){const D=PASS[id],v=V[id],done=passDone(id),name=placeOf(id).name;
+  if(!done){const [known,t]=passNext(id);return `<div class="isl"><i class="st">${Pass.blank(id)}</i><div><b>${known?name:PASS.unknown}</b><p>${t}</p></div></div>`;}
+  const d=id==='isle'?v.lit:v.d,open=PASS_OPEN[id](),late=id==='bud'&&!NIGHT.on&&!DAY.over,give=id!=='isle'&&v.s===2?{oven:OVEN,hue:HUE,bud:BUD,milk:MILK}[id].hint[late?'giveDay':'give']:'';
+  return `<div class="isl done${PASS_NEW.has(id)?' fresh':''}"><i class="st">${Pass.stamp(id,d?`第 ${d} 天`:'')}</i><div><b>${name}</b><small>${D.home}</small>${open?`<em>${late?PASS.tonight:PASS.today}</em>`:''}<p>${D.memo}</p><p class="req">${give||`${PASS.times(Math.max(1,v.n))} · ${D.back}`}</p></div></div>`;}
+function passPages(spread){const R=PASS_IDS.map(passRow),k=PASS_IDS.filter(passDone).length,
+  id=`<div class="pid"><i>${Pass.photo()}</i><div><b>${PASS.title}</b><small>${PASS.owner} · ${PASS.job}</small><p>${PASS.count(k,PASS_IDS.length)}</p></div></div>`;
+  return spread?[`<div class="page who pass">${id}${R.slice(0,2).join('')}</div>`,`<div class="page who pass">${R.slice(2).join('')}</div>`]:[`<div class="page who pass">${id}<div class="mini" aria-hidden="true">${PASS_IDS.map(k=>`<i class="st${PASS_NEW.has(k)?' fresh':''}">${passDone(k)?Pass.stamp(k):Pass.blank(k)}</i>`).join('')}</div>${R.join('')}</div>`];}   // 手機一次一面：最上面先排一列小章，不用往下滑就看得到蓋了幾個
 function renderBook(turn){
   let total=0;const R=NPCS.filter(n=>n.state==='resident');
   const pages={};
@@ -1600,16 +1621,16 @@ function renderBook(turn){
       RS?`<div class="page who"><h3>委託的小故事</h3><small class="req">已完成 ${n.reqN} 次委託</small><ul>${req}</ul>${visitNotes(n)}</div>`:`<div class="page who blank"><p>這一頁還空著。<br>也許哪天 ${n.name} 會有事情想拜託你。</p></div>`];});
   $('bookN').textContent=total+'/'+residents().reduce((a,n)=>a+STORY_AT.length+(REQ_STORIES[n.id]?REQ_STORY_AT.length:0),0);
   if(!R.length){$('bookList').innerHTML='<div class="page who blank"><p>還沒有客人。</p></div>';$('bookTabs').innerHTML='';$('bookPg').textContent='';return;}
-  if(!R.some(n=>n.id===BOOK.who)){BOOK.who=R[0].id;BOOK.half=0;}
-  const spread=bookSpread(),P2=pages[BOOK.who];if(!spread&&!REQ_STORIES[BOOK.who])BOOK.half=0;
+  if(!(BOOK.who==='pass'&&passOn())&&!R.some(n=>n.id===BOOK.who)){BOOK.who=R[0].id;BOOK.half=0;}
+  const spread=bookSpread(),P2=BOOK.who==='pass'?passPages(spread):pages[BOOK.who];if(!spread&&!REQ_STORIES[BOOK.who])BOOK.half=0;
   const L=$('bookList');L.classList.toggle('spread',spread);
-  L.innerHTML=spread?P2.join(''):P2[BOOK.half];L.style.setProperty('--tab',BOOK_COL[BOOK.who]||'#c9b28c');
+  L.innerHTML=spread?P2.join(''):P2[BOOK.half];L.style.setProperty('--tab',BOOK_COL[BOOK.who]||'#c9b28c');$('bookTip').innerHTML=BOOK.who==='pass'?PASS.tip:BOOK.tip;if(BOOK.who==='pass'&&!$('book').classList.contains('hidden'))PASS_NEW.clear();
   if(turn){L.classList.remove('turn-next','turn-prev');void L.offsetWidth;L.classList.add('turn-'+turn);}
-  $('bookTabs').innerHTML=R.map(n=>`<button type="button" role="tab" data-who="${n.id}" aria-selected="${n.id===BOOK.who}" style="--c:${BOOK_COL[n.id]||'#c9b28c'}">${n.name}</button>`).join('');
+  $('bookTabs').innerHTML=[...R,...passOn()?[{id:'pass',name:PASS.title}]:[]].map(n=>`<button type="button" role="tab" data-who="${n.id}" aria-selected="${n.id===BOOK.who}" style="--c:${BOOK_COL[n.id]||'#c9b28c'}">${n.name}</button>`).join('');
   const U=bookUnits(),i=U.findIndex(([id,h])=>id===BOOK.who&&(spread||h===BOOK.half));
   $('bookPg').textContent=`${i+1} / ${U.length}`;$('bookPrev').disabled=i<=0;$('bookNext').disabled=i>=U.length-1;}
 $('bookTabs').addEventListener('click',e=>{const b=e.target.closest('[data-who]');if(!b||b.dataset.who===BOOK.who&&BOOK.half===0)return;
-  const R=NPCS.filter(n=>n.state==='resident').map(n=>n.id),dir=R.indexOf(b.dataset.who)>R.indexOf(BOOK.who)?'next':'prev';
+  const R=[...NPCS.filter(n=>n.state==='resident').map(n=>n.id),'pass'],dir=R.indexOf(b.dataset.who)>R.indexOf(BOOK.who)?'next':'prev';
   BOOK.who=b.dataset.who;BOOK.half=0;renderBook(dir);});
 $('bookPrev').addEventListener('click',()=>bookGo(-1));$('bookNext').addEventListener('click',()=>bookGo(1));
 {let sx=null;const L=$('bookList');   // 手機：左右滑動翻頁
@@ -2710,7 +2731,7 @@ function enterRoom(id){if(VISIT.busy||VISIT.room)return;fadeTo(()=>{
   if(LGT.s===5&&Math.hypot(DOORS[id].ip.x-pos.x,DOORS[id].ip.z-pos.z)>4)faroSync();   // Faro 正跟著走：走到橋邊才去的話，他在橋邊等小泡回來；從打烊小結直接過去的話，他先回觀景台等
   if(home){VISIT.id=id;homeCome();}const n=hostOf(id);
   R.dress(visitState(n));R.peek=new Set();
-  VISIT.back={yaw,pitch,dist,tray:P.tray.visible,...(n?{pos:[...n.pos],ry:n.g.rotation.y,ctable:n.ctable,station:n.station}:{})};
+  VISIT.back={yaw,pitch,dist,stamp:passDone(id),tray:P.tray.visible,...(n?{pos:[...n.pos],ry:n.g.rotation.y,ctable:n.ctable,station:n.station}:{})};
   roomSize(n,true);R.scene.add(P.g,P.sh,ring,mark);P.tray.visible=isle&&P.tray.visible;
   pos.copy(R.start);vy=0;onGround=true;facing=Math.PI/2;yaw=0.12;pitch=0.6;dist=camera.aspect<1?13.5:10;camT.set(-0.8,1.1,0);
   if(n){R.scene.add(n.g,n.sh);R.over.add(n.bubble);if(home)n.station=null;
@@ -2733,7 +2754,8 @@ function leaveRoom(after){if(VISIT.busy||!VISIT.room)return;fadeTo(()=>{
   camT.set(pos.x,pos.y+1.2,pos.z);
   LAND[id]?.leave?.(VISIT.room);
   $('look').classList.add('hidden');$('furn').classList.add('hidden');$('furnBtn').classList.add('hidden');FURN.open=false;P.g.visible=P.sh.visible=true;document.body.classList.remove('inroom');nearest=null;VISIT.room=null;VISIT.id=null;VISIT.guest=null;renderer.shadowMap.needsUpdate=true;
-  if(typeof after==='function')after();else toast(placeOf(id).bye,3);save();});}
+  if(typeof after==='function')after();else toast(placeOf(id).bye,3);
+  if(B.stamp===false&&passDone(id)){PASS_NEW.add(id);BOOK.who='pass';BOOK.half=0;toast(PASS.stamped(placeOf(id).name),3.4);}save();});}   // 這一趟剛蓋了章：下次翻開咖啡簿就是護照那一頁
 // 屋裡可以互動的東西：主人、門口、小物（還沒看過的上方有小星星：金色加白邊，牆是亮色或深色都看得清楚）
 const lookTex=canvasTex(96,96,g=>{const star=(r,c)=>{g.fillStyle=c;g.beginPath();for(let i=0;i<8;i++){const a=i*Math.PI/4-Math.PI/2,k=i%2?r*0.34:r;g.lineTo(48+Math.cos(a)*k,48+Math.sin(a)*k);}g.closePath();g.fill();};g.shadowColor='rgba(110,70,30,.55)';g.shadowBlur=10;star(42,'#fffdf4');g.shadowBlur=0;star(31,'#ffc94a');});
 function roomItems(R,id){
@@ -3815,7 +3837,7 @@ function step(){
   renderer.autoClear=false;renderer.clearDepth();renderer.render(overlay,camera);renderer.autoClear=true;
   requestAnimationFrame(step);}
 document.fonts?.ready.then(()=>{NPCS.forEach(n=>n.bkey='redraw');labelTxt='';signs.forEach(s=>{s.m.material.map=textTex(...s.args);s.m.material.needsUpdate=true;});});
-window.__game={TRY,storyNow,reqHint,objective,Snack,SNACKS,SNACK_LOVE,snackKinds,snackGuests,pickSnack,CASE_G,trayPlan,takeSnack,get snacks(){return snacks;},get snackMax(){return snackMax;},AUTO,Walk,canPlan,autoStart,autoStop,autoToggle,autoCost,autoOk,SET,walk(x,z){target=new THREE.Vector3(x,0,z);targetIt=null;stuck=0;},MILK,MILKS,Milk,MILK_CAM,get MILKW(){return MILKW;},get PUFF(){return PUFF;},milkOpen,milkReady,milkWant,milkSync,milkTo,milkHint,BUD,BUDS,Bud,BUD_CAM,get BUDW(){return BUDW;},LGATE,budOpen,budReady,budWant,budSync,budTo,budHint,get WICK(){return WICK;},HUE,HUES,Hue,HUE_CAM,get HUEW(){return HUEW;},HGATE,hueOpen,hueReady,hueWant,hueSync,get NIB(){return NIB;},hueTo,OVEN,OVS,LAND,Oven,WIND,FGATE,ovenOpen,ovenSync,ovenWant,ovenReady,get RYE(){return RYE;},gapOf,SQ,inWall,canStand,onDeck,heightAt,OUT_SPOTS,IN_SPOTS,NIGHT_SPOTS,DEW_SPOTS,FETCH_SPOTS,ISL,ISLE,V,isleOpen,isleZone,LH,INR,BODY,get FX(){return fx;},P,LGT,SCN,LIGHT,get FARO(){return FARO;},LAMPS,Light,faroSync,lightWant,deckAt,set envT(v){envT=v;},setHearts(v){hearts=v;$('hearts').textContent=v;},HS,FURN,homeGuest,homeSleep,newDay,TUT,lineOf,CLOCK,showLook,MAIL,EASEL,DCAM,mailReady,view(p,d){pitch=p;dist=d;},get yaw(){return yaw;},set yaw(v){yaw=v;},VISIT,V,DOORS,TALK,enterRoom,leaveRoom,lookOf,Rooms,showDaySummary,interact,get nearest(){return nearest;},renderer,camera,bubbleLines,get NEWS(){return NEWS;},buy,decoNews,decoLine,wrapText,npcChat,npcOut,PLAN,openPlan,planState,handleSpecial,onSpecial,reqCredit,renderBook,PAIR_CD,openShop,OPEN_SIGN,REQS,EVENT,STATS,genReqs,triggerEvent,checkArrivals,residents,COL,ROUTES,NEWPATHS,TREES,DECK,pos,NPCS,tray,MACH,objective,UP,DAY,INV,ITEMS,CLOCK,NIGHT,startNight,newDay,setClock,applySeason,deliver,brew,TOPS};
+window.__game={TRY,passDone,storyNow,reqHint,objective,Snack,SNACKS,SNACK_LOVE,snackKinds,snackGuests,pickSnack,CASE_G,trayPlan,takeSnack,get snacks(){return snacks;},get snackMax(){return snackMax;},AUTO,Walk,canPlan,autoStart,autoStop,autoToggle,autoCost,autoOk,SET,walk(x,z){target=new THREE.Vector3(x,0,z);targetIt=null;stuck=0;},MILK,MILKS,Milk,MILK_CAM,get MILKW(){return MILKW;},get PUFF(){return PUFF;},milkOpen,milkReady,milkWant,milkSync,milkTo,milkHint,BUD,BUDS,Bud,BUD_CAM,get BUDW(){return BUDW;},LGATE,budOpen,budReady,budWant,budSync,budTo,budHint,get WICK(){return WICK;},HUE,HUES,Hue,HUE_CAM,get HUEW(){return HUEW;},HGATE,hueOpen,hueReady,hueWant,hueSync,get NIB(){return NIB;},hueTo,OVEN,OVS,LAND,Oven,WIND,FGATE,ovenOpen,ovenSync,ovenWant,ovenReady,get RYE(){return RYE;},gapOf,SQ,inWall,canStand,onDeck,heightAt,OUT_SPOTS,IN_SPOTS,NIGHT_SPOTS,DEW_SPOTS,FETCH_SPOTS,ISL,ISLE,V,isleOpen,isleZone,LH,INR,BODY,get FX(){return fx;},P,LGT,SCN,LIGHT,get FARO(){return FARO;},LAMPS,Light,faroSync,lightWant,deckAt,set envT(v){envT=v;},setHearts(v){hearts=v;$('hearts').textContent=v;},HS,FURN,homeGuest,homeSleep,newDay,TUT,lineOf,CLOCK,showLook,MAIL,EASEL,DCAM,mailReady,view(p,d){pitch=p;dist=d;},get yaw(){return yaw;},set yaw(v){yaw=v;},VISIT,V,DOORS,TALK,enterRoom,leaveRoom,lookOf,Rooms,showDaySummary,interact,get nearest(){return nearest;},renderer,camera,bubbleLines,get NEWS(){return NEWS;},buy,decoNews,decoLine,wrapText,npcChat,npcOut,PLAN,openPlan,planState,handleSpecial,onSpecial,reqCredit,renderBook,PAIR_CD,openShop,OPEN_SIGN,REQS,EVENT,STATS,genReqs,triggerEvent,checkArrivals,residents,COL,ROUTES,NEWPATHS,TREES,DECK,pos,NPCS,tray,MACH,objective,UP,DAY,INV,ITEMS,CLOCK,NIGHT,startNight,newDay,setClock,applySeason,deliver,brew,TOPS};
 /* ---------- 試玩入口：選一段，直接上島（TRY 在程式最前面，文字與進度在 data.js 的 TRIAL） ---------- */
 function tryPanel(){$('tryText').textContent=TRY.D.text;$('tryParts').classList.remove('hidden');toggle('trial',true);}
 // 同一頁只開始一次；要換一段或重玩，就用乾淨的進度重新載入
