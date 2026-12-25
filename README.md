@@ -10,6 +10,24 @@
 2. 終端機執行 `npx serve .`，再開它顯示的網址。
 3. 終端機執行 `python -m http.server 8000`，再開 http://localhost:8000。
 
+## 資料夾
+
+| 位置 | 放什麼 |
+|---|---|
+| `index.html` | 遊戲的入口，只有畫面結構 |
+| `css/` | 畫面樣式 |
+| `js/main.js` | 主程式 |
+| `js/model-config.js` | 模型設定（用哪個檔、放在哪裡） |
+| `js/text/` | 台詞、故事、名稱；**想改文字改 `data.js` 就好** |
+| `js/town/` | 小鎮的裝飾、會動的門窗、點心 |
+| `js/rooms/` | 居民家和小泡的房間 |
+| `js/islands/` | 燈塔島、烤爐島、三色島、燈芽島、奶泡雲 |
+| `js/book/` | 咖啡簿和小島護照 |
+| `js/rules/` | 送貨順序、自動走的規則 |
+| `models/`、`img/` | 3D 模型、圖片 |
+| `tools/` | 壓縮和檢查模型的工具（`compress-models.bat` 會用到） |
+| `docs/` | 玩法和建模的規劃文件 |
+
 ## 試玩入口
 
 想直接看小島，不用先玩到那裡：在遊戲網址後面加上 `?try=oven`（烤爐島）、`?try=hue`（三色島）、`?try=bud`（燈芽島）或 `?try=milk`（奶泡雲）。
@@ -22,8 +40,8 @@
 
 ## 換成精緻模型
 
-1. 用 Blender 開空白檔，到 Scripting 分頁貼上 `blender/` 裡的腳本執行（每個角色一個空白 .blend 檔）。
-2. 把匯出的 `char_*.glb` 放進 `models/`。
+1. 用 Blender 開空白檔，到 Scripting 分頁貼上 `blender/` 裡的腳本執行（每個角色一個空白 .blend 檔）。`blender/` 只在自己的電腦上，沒有上傳到儲存庫。
+2. 把匯出的 `char_*.glb` 放進 `models/`，再雙擊 `compress-models.bat` 壓縮和檢查。
 3. 重新整理遊戲頁面，就會自動換上。
 
 ## 地中海風格建築與道具（blender/scene_med_*.py）
@@ -35,6 +53,6 @@
 | `scene_med_props.py` | 盆栽（含春夏 `_ss`／秋冬 `_aw` 版本）、木箱、麵包籃、長棍麵包籃、包裹、長椅、路燈 |
 
 - 建築原點在底面中央、正面朝 −Y（three.js 裡朝 +Z）；咖啡店原點在正面邊緣中央。
-- 門、百葉窗、吊牌、風向標、觀星塔圓頂是可動零件；`movable.js` 負責開關門窗、擺動、轉動。
-- 建築裡名稱像 `bld_bakery_spot3` 的空物件是道具擺放點，用 `movable.js` 的 `spawnProps()` 放上道具。
+- 門、百葉窗、吊牌、風向標、觀星塔圓頂是可動零件；`js/town/movable.js` 負責開關門窗、擺動、轉動。
+- 建築裡名稱像 `bld_bakery_spot3` 的空物件是道具擺放點，用 `js/town/movable.js` 的 `spawnProps()` 放上道具。
 - 腳本開頭的 `DETAIL` 調整面數（遊戲用建議 0.7），`PROPS_SEPARATE = False` 會把道具直接做進建築。
