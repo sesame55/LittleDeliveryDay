@@ -105,7 +105,7 @@ export const TEXT={
 '點綠色按鈕':'tap the green button','按 E ':'press E','好，想看說明的話，點「?」就有':'All right! Press "?" if you ever want the guide','不用教我，自己玩':'Skip the tips','知道了':'Got it',
 
 // ---- 固定在畫面上的字（按鈕、面板標題、操作說明）----
-'（試玩）':' (preview)','試玩中':'Preview','試玩':'Preview','小小送貨日':'Little Delivery Day','雲泊鎮 · 原型 v0.14':'Cloudmoor · prototype v0.14','第 1 天 · 0/8':'Day 1 · 0/8',
+'（試玩）':' (preview)','試玩中':'Preview','試玩':'Preview','小小送貨日':'Little Delivery Day','雲泊鎮':'Cloudmoor','第 1 天 · 0/8':'Day 1 · 0/8',
 '咖啡簿':'Journal','小店':'Shop','委託':'Requests','選單':'Menu','靈力':'Spirit','小地圖':'Mini map','關閉':'Close','操作說明':'How to play','開始送貨':'How to play',
 '沒有時間限制，慢慢來。每天有 8 張訂單，跟著<b>綠色箭頭</b>沖咖啡、送咖啡，全部送完就打烊。一趟送越多杯、猜中客人最愛的配料，愛心越多。路上的落葉、羽毛和發光石可以換裝飾，愛心也能慢慢布置小鎮。':'There is no timer, so take it slow. Each day brings 8 orders. Follow the <b>green arrow</b> to brew and deliver them, then close up for the day. Carry more cups per trip and guess favorite toppings to earn more hearts. Trade leaves, feathers and glowstones for decorations, and spend hearts to dress up the town, little by little.',
 '雲泊鎮一季 7 天，春夏秋冬會換景色、天氣和限定配料。打烊後可以選「夜間營業」：夜裡 Mori 睡著了，Vega 最有精神，還能做月光牛奶、撿流星屑換夜晚裝飾。':'A season in Cloudmoor lasts 7 days, each with its own scenery, weather and special topping. The full game also has night shifts, when Mori is fast asleep and Vega is wide awake.',

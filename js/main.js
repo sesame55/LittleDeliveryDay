@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import * as Parts from './town/movable.js';
-import {DRINKS,DK,TOPS,LIKES,SNACKS,SNACK_LOVE,SNACK_TALK,STORIES,BIRTH,STORY_AT,LINES,SEASONS,WEATHER,ITEMN,HOME_NAME,ARRIVALS,SECRETS,REQ_STORY_AT,REQ_STORIES,SPECIALS,PAIR_TALK,DECO_TALK,DECO_PAIR,VISITS,LETTER,MORE,CLOSE_AT,GUIDE,HOME,LIGHT,ISLE,OVEN,HUE,BUD,MILK,PASS,TRIAL} from './text/data.js';   // 文字與設定資料（台詞、故事、季節…）
+import {DRINKS,DK,TOPS,LIKES,SNACKS,SNACK_LOVE,SNACK_TALK,STORIES,BIRTH,STORY_AT,LINES,SEASONS,WEATHER,ITEMN,HOME_NAME,ARRIVALS,SECRETS,REQ_STORY_AT,REQ_STORIES,SPECIALS,PAIR_TALK,DECO_TALK,DECO_PAIR,VISITS,LETTER,MORE,CLOSE_AT,GUIDE,HOME,LIGHT,ISLE,OVEN,HUE,BUD,MILK,PASS,TRIAL,COVER,KEEP} from './text/data.js';   // 文字與設定資料（台詞、故事、季節…）
 import * as Decor from './town/decor.js';   // 小店買的小鎮裝飾：長相、位置
 import * as Rooms from './rooms/rooms.js';   // 居民家裡的房間（打烊後作客）
 import * as Light from './islands/lighthouse.js';   // 燈塔篇：閃光節奏、大燈、雲橋、Faro 的帽子
@@ -16,6 +16,7 @@ import * as Plan from './rules/plan.js';   // 「安排這趟」的規則：杯�
 import * as Snack from './town/snacks.js';   // 點心：長相、小圖示、誰配哪一種
 import * as Book from './book/book.js';   // 咖啡簿的照片、集點卡、小圖案
 import * as Pass from './book/passport.js';   // 咖啡簿裡「小島護照」的印章長相
+import * as Backup from './rules/backup.js';   // 「備份進度」：存檔和備份文字互換
 import * as Walk from './rules/walk.js';   // 「自動走」的規則：怎麼繞過房子和樹走到目的地
 import * as MC from './model-config.js';   // 模型設定：檔名清單、角色資料、各模型的擺放位置
 const DEG=Math.PI/180;   // 設定檔的角度用「度」，乘上 DEG 換成程式用的弧度
@@ -37,6 +38,8 @@ const TRY=(()=>{const q=new URLSearchParams(location.search),has=(o,k)=>k!==null
 // 要給玩家看的字都經過 _t：一般的字寫 _t('…')，夾著數字或名字的寫 _t`…${x}…`
 const EN=TRY?.D.lang==='en'?await import('./text/en.js'):null;
 function _t(s,...v){if(typeof s==='string')return EN?EN.text(s):s;return EN?EN.text(s.reduce((a,x,i)=>`${a}{${i-1}}${x}`),v):s.reduce((a,x,i)=>`${a}${v[i-1]}${x}`);}
+if(TRY)document.querySelectorAll('#load .link,#goBtn,#keep,#keepBtn,#dayKeep,[data-go=keepBtn]').forEach(e=>e.remove());   // 試玩沒有開場畫面，也不能備份（不是玩家自己的進度）
+if(['localhost','127.0.0.1','[::1]'].includes(location.hostname))document.body.classList.add('local');   // 在自己電腦上開：「載入模型」按鈕才出現
 const DAY1=!!TRY?.D.end;   // 只玩第一天的試玩（目前是英文試玩）
 if(EN){EN.fill([DRINKS,TOPS,LIKES,SNACKS,SNACK_TALK,STORIES,LINES,SEASONS,WEATHER,MORE,ITEMN,HOME_NAME,SECRETS,REQ_STORIES,SPECIALS,PAIR_TALK,DECO_TALK,DECO_PAIR,GUIDE,VISITS,LETTER,PASS]);EN.page(document.body);}
 function loadSave(){if(!TRY)return JSON.parse(localStorage.getItem('dl-save')||'null');
@@ -1715,6 +1718,7 @@ function showDaySummary(){const first=!DAY.closed;
   $('hueGo').classList.toggle('hidden',!hueOpen());$('hueGo').textContent=HUE.go[mateAlong('hue')?2:V.hue.s>1?1:0];
   $('budGo').classList.toggle('hidden',!budOpen());$('budGo').textContent=BUD.go[mateAlong('bud')?2:V.bud.s>1?1:0];
   $('milkGo').classList.toggle('hidden',!milkOpen());$('milkGo').textContent=MILK.go[mateAlong('milk')?2:V.milk.s>1?1:0];
+  $('dayKeep')?.classList.toggle('hidden',CLOCK.dayIn!==7||DAY.n-(SET.bak|0)<7);   // 一季的最後一天，太久沒備份才提一下
   if(milkReady()||V.milk.s===2)$('dayList').insertAdjacentHTML('beforeend',`<li>${MILK.hint[V.milk.s===2?'giveNight':'askNight']}</li>`);   // Mori 打烊後要休息：提醒天亮以後再說
   if(!NIGHT.on&&(budReady()||V.bud.s===2))$('dayList').insertAdjacentHTML('beforeend',`<li>${BUD.hint[V.bud.s===2?'giveDay':'askDay']}</li>`);   // Lulu 晚上才出門：提醒選夜間營業
   if(!DAY1){const g=homeGuest(),nw=!V.home.inv;$('homeGo').textContent=nw?_t('看看樓上的空房間'):g?_t`回樓上的房間（${npcOf(g).name} 來坐坐）`:_t('回樓上的房間');if(nw)$('dayList').insertAdjacentHTML('beforeend',_t('<li>咖啡店樓上有一間空房間，鑰匙上寫著你的名字</li>'));}
@@ -1933,6 +1937,8 @@ function steam(n,soft){for(let i=0;i<n;i++){const m=new THREE.Mesh(steamG,new TH
 const keys=new Set();let target=null,targetIt=null,stuck=0;
 let moveYaw=null,yaw=0,pitch=0.72,dist=15,scenic=0,deckToast=false,deckTurn=false,wasDeck=false;
 addEventListener('keydown',e=>{
+  if(e.target.closest?.('textarea'))return;   // 正在貼備份文字，不是在玩
+  if(OPEN.on){coverKey(e);return;}
   const mv=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code);
   if(e.repeat&&!mv)return;unlockAudio();keys.add(e.code);
   if(e.code==='ShiftLeft'||e.code==='ShiftRight')togglePhase();
@@ -1989,9 +1995,9 @@ cv.addEventListener('pointercancel',e=>{if(e.pointerId===JOY.id){joyEnd();return
 $('jumpBtn').addEventListener('pointerdown',e=>{e.preventDefault();unlockAudio();if(onGround){vy=6.6;onGround=false;}});
 cv.addEventListener('wheel',e=>{e.preventDefault();dist=Math.min(24,Math.max(7,dist+e.deltaY*0.01));},{passive:false});
 
-const PANELS=['help','book','shop','tops','snacks','day','menu','reqs','plan','look','furn','trial'];let autoSaveT=5;
+const PANELS=['help','book','shop','tops','snacks','day','menu','reqs','plan','look','furn','trial',...(TRY?[]:['keep'])];let autoSaveT=5;
 function toggle(id,force){const el=$(id);const open=force||el.classList.contains('hidden');
-  PANELS.forEach(k=>$(k).classList.add('hidden'));if(open){el.classList.remove('hidden');if(id==='book'){Book.font();renderBook();}if(id==='shop')renderShop();if(id==='furn'){FURN.pre=HS.use[FURN.slot];renderFurn();}}}
+  PANELS.forEach(k=>$(k).classList.add('hidden'));if(open){el.classList.remove('hidden');if(id==='book'){Book.font();renderBook();}if(id==='shop')renderShop();if(id==='keep')renderKeep();if(id==='furn'){FURN.pre=HS.use[FURN.slot];renderFurn();}}}
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>$(b.dataset.close).classList.add('hidden')));
 $('helpBtn').addEventListener('click',()=>toggle('help'));
 $('bookBtn').addEventListener('click',()=>toggle('book'));
@@ -2060,6 +2066,9 @@ function drawMap(obj){
   mg.restore();}
 
 
+// 開場畫面的狀態（內容在最後面的「開場畫面」區塊）。on＝還在開場、n／all＝載了幾個檔案、ready＝小鎮擺好了、k＝鏡頭從開場滑到小泡身後的進度（1＝到了）
+const OPEN={on:!TRY,n:0,all:1,ready:false,t:0,say:0,k:1,pos:new THREE.Vector3(),q:new THREE.Quaternion()};
+
 /* ---------- 載入 Blender 匯出的 GLB 模型 ---------- */
 // 每個角色的檔案、頭的位置、動作名稱、表情微調都寫在 model-config.js 的 CHARACTERS
 const CHAR_INFO=MC.CHARACTERS;
@@ -2071,6 +2080,11 @@ async function gltfLoader(){
   if(!GLTFLoaderC){const [g,m]=await Promise.all([import('three/addons/loaders/GLTFLoader.js'),import('three/addons/libs/meshopt_decoder.module.js')]);
     await m.MeshoptDecoder.ready;GLTFLoaderC=g.GLTFLoader;GLTFLoaderC.meshopt=m.MeshoptDecoder;}
   return new GLTFLoaderC().setMeshoptDecoder(GLTFLoaderC.meshopt);}
+// 啟動時要用的檔案先一起下載，輪到它時再解開（一個載完才載下一個，網路慢的人要等很久）
+const PULL=new Map();
+function pull(name){let p=PULL.get(name);if(!p){p=fetch(`models/${name}.glb`,{cache:'no-cache'}).then(r=>r.ok?r.arrayBuffer():null);   // no-cache：每次跟伺服器確認，換了模型檔重整就看得到
+  p.catch(()=>{});PULL.set(name,p);}return p;}
+async function pulled(name){const p=pull(name);PULL.delete(name);return p;}
 function modelKey(fileName){
   const n=fileName.toLowerCase();
   if(n.includes('player'))return 'char_player';
@@ -2215,14 +2229,14 @@ $('modelFile').addEventListener('change',async e=>{
   if(ok.length)toast(_t('已換成精緻模型：')+ok.join(_t('、')));
   if(bad.length)toast(_t('沒辦法載入：')+bad.join(_t('、'))+_t('（檔名要包含 player、mori、pip、vega、juno、lulu 或 pom）'));});
 // 啟動時自動載入：先找專案的 models/ 資料夾，找不到的角色再用瀏覽器裡記住的檔案
-(async()=>{
+const charsUp=(async()=>{
+  Object.values(CHAR_INFO).forEach(c=>pull(c.files[0]));
   let saved={};try{saved=await modelDB.all();}catch(err){}
   for(const key of Object.keys(CHAR_INFO)){let done=false;
     for(const f of CHAR_INFO[key].files||[key]){
-      try{const r=await fetch(`models/${f}.glb`,{cache:'no-cache'});
-        if(r.ok){await loadGLB(key,await r.arrayBuffer());done=true;break;}
+      try{const buf=await pulled(f);if(buf){await loadGLB(key,buf);done=true;break;}
       }catch(err){console.warn('角色模型',f,err);}}
-    if(done)continue;
+    OPEN.n++;if(done)continue;
     try{if(saved[key])await loadGLB(key,saved[key]);}catch(err){console.warn('saved model',key,err);}
   }})();
 
@@ -2235,8 +2249,7 @@ const PROP_FILES=MC.PROPS;   // 道具清單在 model-config.js
 function seasonKey(){return CLOCK.season>=2?'aw':'ss';}   // 春夏 ss、秋冬 aw
 async function fetchGLTF(name){
   const ld=await gltfLoader();
-  const r=await fetch(`models/${name}.glb`,{cache:'no-cache'});if(!r.ok)return null;   // no-cache：每次跟伺服器確認，換了模型檔重整就看得到
-  const buf=await r.arrayBuffer();
+  const buf=await pulled(name);if(!buf)return null;
   return new Promise((res,rej)=>ld.parse(buf,'',res,rej)).then(g=>{fixVertexColors(g.scene);return g;});}
 // Blender 匯出時若多了一層空白的顏色屬性，GLB 會有 COLOR_0（全白）和 COLOR_1（真正的顏色）；
 // 遊戲只讀 COLOR_0，所以整棟變白。遇到這種情況改用 COLOR_1。
@@ -2299,10 +2312,13 @@ async function swapBuilding(b,name,opt={}){
   return root;}
 
 const inCafe=v=>Math.abs(v.x)<5.4&&v.z<-2.7&&v.z>-10.4;   // 玩家在咖啡店裡
-(async()=>{
+const townUp=(async()=>{
   BLDS.season=seasonKey();
+  const L=MC.LANDMARKS,FAR=[L.deck.file,L.lighthouse.file,L.windmill.file,L.pond.file];OPEN.all=PROP_FILES.length+MC.BUILDINGS.length+FAR.length+Object.keys(CHAR_INFO).length;
   // 1. 道具
-  await Promise.all(PROP_FILES.map(async n=>{try{const g=await fetchGLTF(n);if(g)PROP_LIB[n]=prepModel(g.scene);}catch(e){console.warn('道具模型',n,e);}}));
+  const props=PROP_FILES.map(async n=>{try{const g=await fetchGLTF(n);if(g)PROP_LIB[n]=prepModel(g.scene);}catch(e){console.warn('道具模型',n,e);}OPEN.n++;});
+  [...MC.BUILDINGS.map(c=>c.file),...FAR].forEach(pull);
+  await Promise.all(props);
   try{swapCafeInside();}catch(e){console.warn('咖啡店擺設模型',e);}
   try{swapSmall();}catch(e){console.warn('小東西模型',e);}
   // 路燈：換成 lantern_post，燈罩晚上會亮
@@ -2326,7 +2342,7 @@ const inCafe=v=>Math.abs(v.x)<5.4&&v.z<-2.7&&v.z>-10.4;   // 玩家在咖啡店�
     bld_cafe_upper:[{noPick:true,zone:inCafe,min:0,
       before:r=>sign([_t('小小儀式咖啡')],640,196,'#f4ecdc','#4b3d30',96,1.46,0.44,0,4.47,0.1,0,r)}],
     bld_bakery:[{},r=>{CRATES.g.removeFromParent();CRATES.col.h=-1;}]};   // 模型門口自己有一箱麵包
-  for(const c of MC.BUILDINGS){const [opt,after]=BLD_HOOKS[c.file]||[];
+  for(const c of MC.BUILDINGS){const [opt,after]=BLD_HOOKS[c.file]||[];OPEN.n++;
     try{const o={...(opt||{})};if(c.pos)o.pos=c.pos;if(c.ry!=null)o.ry=c.ry*DEG;
       const r=await swapBuilding(c.at?BLD[c.at]:null,c.file,o);if(!r)continue;
       if(after)after(r);
@@ -3507,6 +3523,7 @@ function readMove(dt){
   return {mx,mz,moveK,moving};}
 function step(){
   const dt=Math.min(clock.getDelta(),0.05);time+=dt;frame++;
+  if(OPEN.on){coverStep(dt);requestAnimationFrame(step);return;}   // 還在開場畫面：遊戲先不動
   if(VISIT.room){(VISIT.room.isle?LAND[VISIT.id].step:roomStep)(dt);requestAnimationFrame(step);return;}   // 在屋裡：小鎮暫停，只跑房間
   const {mx,mz,moveK,moving}=readMove(dt);if(moving)$('look').classList.add('hidden');
   const prev=pos.clone();
@@ -3657,18 +3674,21 @@ function step(){
   const pe=pitch*(1-scenic)+0.42*scenic,de=dist*(1-scenic*0.15);
   camera.position.set(camT.x+Math.sin(yaw)*Math.cos(pe)*de,camT.y+Math.sin(pe)*de,camT.z+Math.cos(yaw)*Math.cos(pe)*de);
   if(LGT.eve&&SCN.on)eveCam(dt);else{LGT.cam=0;camera.lookAt(camT);landBubble();if(EN){camera.updateMatrixWorld();wideBubbles();}}
-  // 太陽跟著一天的進度走：清晨從東邊低低的升起，中午最高，黃昏落到西邊（影子早晚比較長）
-  {const t=Math.min(1,envT),az=-0.5+t*2.4,h=13+21*Math.sin(Math.PI*(0.12+t*0.76));sun.position.set(camT.x+Math.cos(az)*22,h,camT.z+Math.sin(az)*22);}sun.target.position.set(camT.x,0,camT.z);
+  sunStep();if(OPEN.k<1)coverGlide(dt);
   {_fv.set(pos.x,pos.y+1.1,pos.z);const dist=camera.position.distanceTo(_fv);_fray.origin.copy(camera.position);_fray.direction.copy(_fv).sub(camera.position).normalize();
    for(const f of FADERS){const inside=f.box.containsPoint(_fv)||(f.zone&&f.zone(_fv));const hit=!inside&&_fray.intersectBox(f.box,_ft);const occ=inside||(hit&&camera.position.distanceTo(_ft)<dist-0.8);
      const tgt=occ?(f.min??0.22):1;if(Math.abs(f.op-tgt)<0.004)continue;f.op+=(tgt-f.op)*Math.min(1,dt*7);if(Math.abs(f.op-tgt)<0.01)f.op=tgt;f.g.visible=f.op>0.02;
      const tr=f.op<0.98;for(const m of f.mats){if(m.transparent!==tr){m.transparent=tr;m.depthWrite=!tr;m.needsUpdate=true;}m.opacity=f.op;}}}
+  drawTown(dt);
+  requestAnimationFrame(step);}
+// 太陽跟著一天的進度走：清晨從東邊低低的升起，中午最高，黃昏落到西邊（影子早晚比較長）
+function sunStep(){const t=Math.min(1,envT),az=-0.5+t*2.4,h=13+21*Math.sin(Math.PI*(0.12+t*0.76));sun.position.set(camT.x+Math.cos(az)*22,h,camT.z+Math.sin(az)*22);sun.target.position.set(camT.x,0,camT.z);}
+function drawTown(dt){
   if(!hq&&frame%2===0)renderer.shadowMap.needsUpdate=true;
   if(hq&&composer)composer.render(dt);else renderer.render(scene,camera);
-  renderer.autoClear=false;renderer.clearDepth();renderer.render(overlay,camera);renderer.autoClear=true;
-  requestAnimationFrame(step);}
+  renderer.autoClear=false;renderer.clearDepth();renderer.render(overlay,camera);renderer.autoClear=true;}
 document.fonts?.ready.then(()=>{NPCS.forEach(n=>n.bkey='redraw');labelTxt='';signs.forEach(s=>{s.m.material.map=textTex(...s.args);s.m.material.needsUpdate=true;});});
-window.__game={TRY,EN,passDone,storyNow,reqHint,objective,Snack,SNACKS,SNACK_LOVE,snackKinds,snackGuests,pickSnack,CASE_G,trayPlan,takeSnack,get snacks(){return snacks;},get snackMax(){return snackMax;},AUTO,Walk,canPlan,autoStart,autoStop,autoToggle,autoCost,autoOk,SET,walk(x,z){target=new THREE.Vector3(x,0,z);targetIt=null;stuck=0;},MILK,MILKS,Milk,MILK_CAM,get MILKW(){return MILKW;},get PUFF(){return PUFF;},milkOpen,milkReady,milkWant,milkSync,milkTo,milkHint,BUD,BUDS,Bud,BUD_CAM,get BUDW(){return BUDW;},LGATE,budOpen,budReady,budWant,budSync,budTo,budHint,get WICK(){return WICK;},HUE,HUES,Hue,HUE_CAM,get HUEW(){return HUEW;},HGATE,hueOpen,hueReady,hueWant,hueSync,get NIB(){return NIB;},hueTo,OVEN,OVS,LAND,Oven,WIND,FGATE,ovenOpen,ovenSync,ovenWant,ovenReady,get RYE(){return RYE;},gapOf,SQ,inWall,canStand,onDeck,heightAt,OUT_SPOTS,IN_SPOTS,NIGHT_SPOTS,DEW_SPOTS,FETCH_SPOTS,ISL,ISLE,V,isleOpen,isleZone,LH,INR,BODY,get FX(){return fx;},P,LGT,SCN,LIGHT,get FARO(){return FARO;},LAMPS,Light,faroSync,lightWant,deckAt,set envT(v){envT=v;},setHearts(v){hearts=v;$('hearts').textContent=v;},HS,FURN,homeGuest,homeSleep,newDay,TUT,lineOf,CLOCK,showLook,MAIL,EASEL,DCAM,mailReady,view(p,d){pitch=p;dist=d;},get yaw(){return yaw;},set yaw(v){yaw=v;},VISIT,V,DOORS,TALK,enterRoom,leaveRoom,lookOf,Rooms,showDaySummary,interact,get nearest(){return nearest;},renderer,camera,bubbleLines,get NEWS(){return NEWS;},buy,decoNews,decoLine,wrapText,npcChat,npcOut,PLAN,openPlan,planState,handleSpecial,onSpecial,reqCredit,renderBook,PAIR_CD,openShop,OPEN_SIGN,REQS,EVENT,STATS,genReqs,triggerEvent,checkArrivals,residents,COL,ROUTES,NEWPATHS,TREES,DECK,pos,NPCS,tray,MACH,objective,UP,DAY,INV,ITEMS,CLOCK,NIGHT,startNight,newDay,setClock,applySeason,deliver,brew,TOPS};
+window.__game={coverGo,OPEN,Backup,TRY,EN,passDone,storyNow,reqHint,objective,Snack,SNACKS,SNACK_LOVE,snackKinds,snackGuests,pickSnack,CASE_G,trayPlan,takeSnack,get snacks(){return snacks;},get snackMax(){return snackMax;},AUTO,Walk,canPlan,autoStart,autoStop,autoToggle,autoCost,autoOk,SET,walk(x,z){target=new THREE.Vector3(x,0,z);targetIt=null;stuck=0;},MILK,MILKS,Milk,MILK_CAM,get MILKW(){return MILKW;},get PUFF(){return PUFF;},milkOpen,milkReady,milkWant,milkSync,milkTo,milkHint,BUD,BUDS,Bud,BUD_CAM,get BUDW(){return BUDW;},LGATE,budOpen,budReady,budWant,budSync,budTo,budHint,get WICK(){return WICK;},HUE,HUES,Hue,HUE_CAM,get HUEW(){return HUEW;},HGATE,hueOpen,hueReady,hueWant,hueSync,get NIB(){return NIB;},hueTo,OVEN,OVS,LAND,Oven,WIND,FGATE,ovenOpen,ovenSync,ovenWant,ovenReady,get RYE(){return RYE;},gapOf,SQ,inWall,canStand,onDeck,heightAt,OUT_SPOTS,IN_SPOTS,NIGHT_SPOTS,DEW_SPOTS,FETCH_SPOTS,ISL,ISLE,V,isleOpen,isleZone,LH,INR,BODY,get FX(){return fx;},P,LGT,SCN,LIGHT,get FARO(){return FARO;},LAMPS,Light,faroSync,lightWant,deckAt,set envT(v){envT=v;},setHearts(v){hearts=v;$('hearts').textContent=v;},HS,FURN,homeGuest,homeSleep,newDay,TUT,lineOf,CLOCK,showLook,MAIL,EASEL,DCAM,mailReady,view(p,d){pitch=p;dist=d;},get yaw(){return yaw;},set yaw(v){yaw=v;},VISIT,V,DOORS,TALK,enterRoom,leaveRoom,lookOf,Rooms,showDaySummary,interact,get nearest(){return nearest;},renderer,camera,bubbleLines,get NEWS(){return NEWS;},buy,decoNews,decoLine,wrapText,npcChat,npcOut,PLAN,openPlan,planState,handleSpecial,onSpecial,reqCredit,renderBook,PAIR_CD,openShop,OPEN_SIGN,REQS,EVENT,STATS,genReqs,triggerEvent,checkArrivals,residents,COL,ROUTES,NEWPATHS,TREES,DECK,pos,NPCS,tray,MACH,objective,UP,DAY,INV,ITEMS,CLOCK,NIGHT,startNight,newDay,setClock,applySeason,deliver,brew,TOPS};
 /* ---------- 試玩入口：選一段，直接上島（TRY 在程式最前面，文字與進度在 data.js 的 TRIAL） ---------- */
 function tryPanel(end){$('tryTitle').textContent=end?TRY.D.end.title:TRY.D.title;$('tryText').textContent=end?TRY.D.end.text:TRY.D.text;$('tryParts').classList.remove('hidden');toggle('trial',true);}
 // 同一頁只開始一次；要換一段或重玩，就用乾淨的進度重新載入
@@ -3682,6 +3702,73 @@ if(TRY){const D=TRY.D;document.title+=_t('（試玩）');$('tryBtn').classList.r
   for(const [k,p] of Object.entries(D.parts)){const b=document.createElement('button'),s=document.createElement('small');b.type='button';b.className='act wide';b.textContent=p.name;s.textContent=p.note;b.append(s);b.addEventListener('click',()=>{unlockAudio();tryStart(k);});$('tryParts').append(b);}
   $('tryBtn').addEventListener('click',()=>shown('trial')?$('trial').classList.add('hidden'):tryPanel(DAY1&&DAY.closed));$('tryBack').addEventListener('click',()=>{location.href=location.pathname;});
   if(TRY.go)tryStart(TRY.part);else tryPanel();}
-$('load').remove();
+
+/* ---------- 開場畫面：標題＋小鎮，按「開始」遊戲才動起來（試玩入口沒有） ---------- */
+const CALM=matchMedia('(prefers-reduced-motion:reduce)').matches;   // 玩家在裝置上設定了「減少動態效果」：鏡頭不晃、不滑
+// 載好以前不畫小鎮，把時間留給下載；載好以後小鎮在標題後面慢慢晃，小泡站在店門口揮手
+function coverStep(dt){
+  OPEN.t+=dt;
+  if(!OPEN.ready){const i=Math.floor(OPEN.t/2.6)%COVER.wait.length;if(i!==OPEN.say){OPEN.say=i;$('loadTxt').textContent=COVER.wait[i];}
+    $('loadBar').firstElementChild.style.width=Math.min(100,4+96*OPEN.n/OPEN.all)+'%';if(OPEN.t>6)$('goNow').classList.remove('hidden');return;}
+  for(const n of NPCS){const on=npcOut(n);n.g.visible=on;if(n.sh)n.sh.visible=on;n.bubble.visible=false;if(!on)continue;
+    n.blinkT-=dt;if(n.blinkT<-0.12)n.blinkT=2+Math.random()*3;if(n.face)drawFace(n.face,'happy',NIGHT.on&&n.id==='mori'||n.blinkT<0);
+    if(n.glb){if(!n.glb.lock)playClip(n,npcClip(n));charPropState(n);n.glb.mixer.update(dt);}}
+  P.g.position.copy(pos);P.g.rotation.y=0;P.sh.position.set(pos.x,heightAt(pos.x,pos.z)+0.03,pos.z);animPlayer(dt,false);blinkPlayer(dt);if(P.anchor)followTrays(dt,time);
+  if((OPEN.say-=dt)<0){OPEN.say=7;oneShot(P,'wave');}
+  marker.visible=label.visible=ring.visible=false;chevs.forEach(c=>{c.visible=false;});
+  clouds.rotation.y+=dt*0.01;tickFx(dt);updateEnv(dt);updateParticles(dt);Parts.update(dt,{wind:1,night:NIGHT.on});if(MILL.blades)MILL.blades.rotation.z-=dt*0.6;
+  Decor.update(dt,{time,pos,glow:Math.max(0,Math.min(1,envT-1))});
+  const tall=camera.aspect<1,a=0.12+(CALM?0:Math.sin(OPEN.t*0.15)*0.08),d=tall?25:21;   // 角度再偏，噴泉旁的 Mori 或樹就會擋到鏡頭前面
+  camT.set(0,tall?3.4:4.8,-1);camera.position.set(camT.x+Math.sin(a)*d,tall?7.2:6.2,camT.z+Math.cos(a)*d);camera.lookAt(camT);
+  sunStep();drawTown(dt);if(OPEN.show&&!--OPEN.show)$('load').classList.add('show');}   // 先在底色後面畫兩張，第一張比較慢
+function coverReady(){if(!OPEN.on)return;const old=DAY.n>1||DAY.open||NIGHT.on||hearts>0;   // old＝有玩過
+  Object.assign(OPEN,{ready:true,show:2,say:1.2});$('goNow').classList.add('hidden');
+  const b=$('goBtn');b.textContent=old?COVER.more:COVER.go;if(old){const s=document.createElement('small');s.textContent=`${dayName()} · ♥ ${hearts}`;b.append(s);}b.classList.remove('hidden');
+  $('goKeep').textContent=old?COVER.keep:COVER.load;$('goKeep').classList.remove('hidden');}
+function dayName(){return _t`${SEASONS[CLOCK.season].name}・第 ${DAY.n} 天`+(NIGHT.on?' · '+_t('夜'):'');}
+// quick＝不要淡出、不要滑鏡頭（自動測試用）
+function coverGo(quick){if(!OPEN.on)return;OPEN.on=false;$('keep').classList.add('hidden');document.body.classList.remove('cover');
+  if(!quick&&OPEN.ready){facing=0;if(!CALM){OPEN.k=0;OPEN.pos.copy(camera.position);OPEN.q.copy(camera.quaternion);}}
+  camT.set(pos.x,pos.y+1.2,pos.z);$('load').classList.add('out');setTimeout(()=>$('load').remove(),quick===true?0:600);}
+// 鏡頭從開場的位置滑到小泡身後
+function coverGlide(dt){OPEN.k=Math.min(1,OPEN.k+dt/1.7);const e=1-OPEN.k*OPEN.k*(3-2*OPEN.k);camera.position.lerp(OPEN.pos,e);camera.quaternion.slerp(OPEN.q,e);}
+function coverKey(e){if(shown('keep')){if(e.code==='Escape')$('keep').classList.add('hidden');return;}
+  if(OPEN.ready&&!e.repeat&&['Enter','Space','KeyE'].includes(e.code)&&!e.target.closest?.('button')){e.preventDefault();unlockAudio();coverGo();}}
+if(TRY){document.body.classList.remove('cover');$('load').remove();}
+else{$('goBtn').addEventListener('click',()=>{unlockAudio();coverGo();});
+  $('goNow').textContent=COVER.now;$('goNow').title=COVER.nowTip;$('goNow').addEventListener('click',()=>{unlockAudio();coverGo();});
+  $('goKeep').addEventListener('click',()=>toggle('keep',true));
+  Promise.allSettled([charsUp,townUp]).then(coverReady);}
+
+/* ---------- 備份進度：把存檔帶走、從備份讀回來（文字在 data.js 的 KEEP，格式在 rules/backup.js） ---------- */
+// 換成備份以前，原本的進度先留在瀏覽器的 dl-save-prev，隨時換得回來
+const HOLD={next:null};
+function prevSave(){try{const j=localStorage.getItem('dl-save-prev');return j?{save:JSON.parse(j),json:j}:null;}catch(e){return null;}}
+function saveName(s){return _t`第 ${s.day} 天・♥ ${s.hearts|0}`;}
+function keepSay(t){$('keepMsg').textContent=t;$('keepAsk').classList.toggle('hidden',!HOLD.next);}
+function renderKeep(){HOLD.next=null;keepSay('');$('keepText').value='';
+  $('keepNow').textContent=_t`現在：${saveName({day:DAY.n,hearts})}`+(SET.bak?_t`　上次備份：第 ${SET.bak} 天`:'');
+  const p=prevSave();$('keepUndo').classList.toggle('hidden',!p);if(p)$('keepUndo').textContent=_t`換回原本的進度（${saveName(p.save)}）`;}
+function keepPack(){save();const j=localStorage.getItem('dl-save');return j&&Backup.pack(j);}
+function kept(t){saveSet('bak',DAY.n);$('dayKeep').classList.add('hidden');renderKeep();keepSay(t);chime([659,880]);}
+function keepLook(text){HOLD.next=null;if(!text.trim())return keepSay(KEEP.none);
+  try{HOLD.next=Backup.unpack(text);keepSay(_t`這份備份是${saveName(HOLD.next.save)}。要換成它嗎？現在的進度會先幫你留著。`);}catch(e){keepSay(KEEP.bad[e.message]||KEEP.bad.cut);}
+  if(HOLD.next)$('keep').scrollTop=9999;else $('keepMsg').scrollIntoView({block:'nearest'});}
+function keepSwap(json){save();
+  try{const now=localStorage.getItem('dl-save');if(now)localStorage.setItem('dl-save-prev',now);localStorage.setItem('dl-save',json);}catch(e){keepSay(KEEP.bad.cut);return;}
+  saveReady=false;   // 重新整理以前別再存，不然會蓋回去
+  SET.bak=0;saveSet('bak',0);location.reload();}
+if(!TRY){
+  $('keepBtn').addEventListener('click',()=>toggle('keep'));$('dayKeep').textContent=KEEP.day;$('dayKeep').addEventListener('click',()=>toggle('keep',true));
+  $('keepFile').addEventListener('click',()=>{const t=keepPack();if(!t)return;const u=URL.createObjectURL(new Blob([KEEP.note+'\n\n'+t+'\n'],{type:'text/plain;charset=utf-8'})),a=document.createElement('a');
+    a.href=u;a.download=`${KEEP.file}-第${DAY.n}天.txt`;a.click();setTimeout(()=>URL.revokeObjectURL(u),20000);kept(KEEP.saved);});
+  $('keepCopy').addEventListener('click',async()=>{const t=keepPack();if(!t)return;
+    try{await navigator.clipboard.writeText(t);kept(KEEP.copied);}catch(e){kept(KEEP.copyBy);$('keepText').value=t;$('keepText').focus();$('keepText').select();}});
+  $('keepRead').addEventListener('click',()=>keepLook($('keepText').value));
+  $('keepPick').addEventListener('click',()=>$('keepIn').click());
+  $('keepIn').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(f)keepLook(f.size>2e6?'?':await f.text());});
+  $('keepYes').addEventListener('click',()=>{if(HOLD.next)keepSwap(HOLD.next.json);});
+  $('keepNo').addEventListener('click',()=>{HOLD.next=null;keepSay('');});
+  $('keepUndo').addEventListener('click',()=>{const p=prevSave();if(p)keepSwap(p.json);});}
 requestAnimationFrame(step);
 }

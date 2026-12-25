@@ -22,7 +22,7 @@ js/town/          小鎮：decor.js 裝飾、movable.js 會動的門窗、snacks
 js/rooms/         房間：rooms.js 居民家、home.js 小泡的房間
 js/islands/       小島：skyland.js 共用零件，lighthouse.js、isle.js、oven.js、hue.js、bud.js、milk.js
 js/book/          咖啡簿：book.js、passport.js
-js/rules/         純計算的規則：plan.js、walk.js
+js/rules/         純計算的規則：plan.js、walk.js、backup.js
 img/ models/      圖片、3D 模型
 tools/            壓縮、檢查模型、拍照的工具
 docs/             玩法與建模的規劃文件
@@ -31,7 +31,7 @@ docs/             玩法與建模的規劃文件
 新增檔案時放進對應的資料夾，不要放在根目錄。`models/…`、`img/…` 這種圖檔與模型路徑是從 `index.html` 算起，`import` 的路徑是從那個 js 檔自己算起。
 
 ### 畫面與主程式
-- `index.html`：只有畫面結構（按鈕、面板）、載入中的文字和 importmap（Three.js r170 從 cdn.jsdelivr.net 載入）。沒有建置步驟。
+- `index.html`：只有畫面結構（按鈕、面板）、開場畫面、分享連結時的預覽文字（`og:`）和 importmap（Three.js r170 從 cdn.jsdelivr.net 載入）。沒有建置步驟。
 - `js/main.js`：主程式（一個 ES module，約 3,700 行）。用 `/* ---------- 某某 ---------- */` 分區塊，本文件說的「main.js 的某某區塊」就是搜尋那個標題。
 - `css/style.css`：畫面樣式（按鈕、面板、小地圖、桌機與手機版面）。
 - `js/model-config.js`：模型設定，純資料。角色（`CHARACTERS`：檔案順序、頭高、動作名稱、托盤掛點名稱、表情微調 `face`）、道具清單 `PROPS`、發光道具 `GLOW_PROPS`、物品對照（`TOP_MODELS`／`ITEM_MODELS`／`SPECIAL_MODELS`）、托盤與杯子（`TRAY`）、建築清單 `BUILDINGS`（`at`＝取代 `BLD` 哪一棟，或 `pos`；`smoke`＝煙囪位置）、咖啡店擺設 `CAFE_INSIDE`、裝飾 `DECO`、外圈地標 `LANDMARKS`。main.js 以 `import * as MC` 取用；角度一律寫「度」，程式乘 `DEG`。新增或換模型、微調位置先改這裡；各棟建築額外要做的事（切正面牆、招牌、拿掉舊木箱）留在 main.js 的 `BLD_HOOKS`。
@@ -66,11 +66,13 @@ docs/             玩法與建模的規劃文件
 ### 規則（`js/rules/`，純計算、不碰畫面）
 - `js/rules/plan.js`：「安排這趟」分配杯子的規則，純計算（`reserved` 留給別人委託的杯子、`pickCup` 替一位客人挑杯子、`assign` 照順序分給整份名單）。
 - `js/rules/walk.js`：「自動走」的找路規則，純計算。`find({from,to,near,cost,height})` 把小鎮切成 0.3 公尺的格子找最好走的路，再把轉彎拉直，回傳要依序走過的點（走不到回傳 null）；好不好走由 main.js 的 `autoCost` 決定。
+- `js/rules/backup.js`：「備份進度」的文字格式，純計算。`pack(存檔)` 變成 `LDD1.內容.檢查碼`，`unpack(文字)` 讀回來（夾著別的字、被換行切開都可以），讀不出來丟出原因 `none`／`cut`／`new`。存檔格式的版本改了（main.js `save()` 的 `v`），這裡的 `SAVE_V` 要一起改。
 
 ### 模型與工具
 - `models/`：Blender 匯出的 GLB，啟動時用 fetch 自動載入（清單在 `model-config.js`；見 `CHAR_INFO`（＝`MC.CHARACTERS`）、`loadGLB`、`attachGLB`）。
 - `compress-models.bat`／`tools/compress-models.mjs`：壓縮 models/ 的 GLB（meshopt＋量化，約縮成 1/5）。面數太多又看不出細節的模型會先減面（`SIMPLIFY`：花田 `field_patch_` 與燈塔保留 2 成三角形），減過的會記在檔案裡不再重複。從 Blender 匯出新檔後雙擊 bat 即可，已壓縮的會跳過。它也會把 COLOR_1 的真正顏色搬回 COLOR_0、角色只留自己的動作（檔名後綴如 `_mochi`、`_v6` 會去掉再判斷角色；主角留沒有前綴的動作）、保留空的擺放點節點，並讓門窗等會轉動零件的轉軸留在原處（量化位移放到 `<名稱>_mesh` 子節點）。遊戲用 `gltfLoader()` 讀取（含 MeshoptDecoder），未壓縮的檔案也能讀。bat 壓縮完會接著跑 `check-models.mjs`。
 - `tools/check-models.mjs`：只讀不改的模型檢查（`node tools/check-models.mjs`，compress-models.bat 壓縮完也會自動跑）。對照 model-config.js 列出：缺檔、models/ 裡沒用到的檔（多半是新模型待接）、未壓縮、角色優先版本缺的動作／head 骨頭／主角托盤掛點、建築擺放點要的道具不在 `PROPS`、三角形最多的檔案。只讀 GLB 的 JSON 部分，不需解壓。
+- `tools/cover-photo.mjs`：拍分享連結的預覽圖 `img/cover.jpg` 和網頁小圖示 `img/icon.png`。換了咖啡店、小泡的模型或開場畫面要重拍（用法同 `book-photos.mjs`）。
 - `blender/`：四個角色的 Blender 建模腳本（建模＋綁骨＋動作＋匯出 GLB），直接在 Blender Scripting 分頁執行。**只在使用者的電腦上，不在儲存庫裡**（`.gitignore` 排除）。
 - `docs/`：規劃文件。`gameplay-claude.md`（玩法建議，給 Claude）、`modeling-codex.md`（建模規格與驗收，給負責 Blender 的 Codex）。`data/` 是使用者自己電腦上的參考資料，不上傳。
 
@@ -115,7 +117,7 @@ docs/             玩法與建模的規劃文件
 - 居民聊裝飾（`DECO_TALK`、`DECO_PAIR` 在 data.js；`decoNews`、`decoLine` 在 main.js）：買了裝飾才會說。買後兩天內每位居民第一次遇到主角會說 `new`（紀錄在 `NEWS`，存檔欄位 `news`；生日台詞優先）；之後閒聊約三分之一機會說 `say`／`dusk`（傍晚）／`night`（夜間營業）。兩位居民路上聊天時約一半機會聊裝飾。會發光的（月亮燈、星星小路、螢火蟲）只寫 `dusk`／`night`。新增裝飾時在 `DECO_TALK` 加一項，一句最多約 24 字（泡泡三行）。
 - 避讓（`gapOf`、`npcSteer`、`npcSeparate`、`playerVsNPC`、`squeezeStep`）：小鎮上每個人照自己的身體寬度保持距離，不會疊在一起。`BODY`（寫在 `makeNPC` 前面）是縮小成 `PS` 倍後的身體半徑，小鎮上是原本大小，`gapOf(a,b)`＝兩人半徑相加 ÷ `PS`（約 1.9～2.3 m）。客人走路時提早 1.4 m 往旁邊偏（迎面時都往自己右手邊閃），碰到時走路的讓、站著的不動；`npcFree` 擋住會掉下高台、走出島外、進到房子裡的移動。目的地被人站著時，被擋超過 1.2 秒就算到了（`blockT`）。來鎮上的 Faro 也算在內（`crowd()`，他不會被推）。主角碰到客人會停在身體外面、正面撞上時順著旁邊繞過去；路太窄繞不過去（店門口、樓梯、觀景台）時，按住方向約 0.3 秒就能慢慢擠過去（`SQ.k` 0→1，最近 `PLAYER_MIN` 1.05 m），走過後再分開；不會把主角推下高台。穿牆時可以直接穿過。客人的互動點 `ip` 在身體外緣，離客人中心 3.25 m 內就能互動。Faro 來的日子 Mori 不去觀景台（不會擋住雲橋入口）。點燈之夜的站位 `EVE_AT`、`EVE_ME` 也要彼此隔 `gapOf` 以上。
 - 天色（`ENVK`、`updateEnv`）：`envT` 跟著送貨進度（送了幾杯／今天總杯數）從 0 清晨走到 1 黃昏，夜間營業是 2。太陽位置在主迴圈依 `envT` 由東移到西；黃昏（`dusk`）時路燈與窗戶先亮一點；晴天清晨有薄霧。沒有真實時間的計時。
-- 存檔：localStorage `dl-save`（v5：愛心、升級、收集物、天數、客人進度，加上 `cur`＝今天進行到一半的狀態：訂單、托盤、委託進度、地上的東西、夜間營業、是否已打烊，由 `snapDay`／`restoreDay` 處理；每 5 秒與關頁時自動存。舊存檔沒有 `cur` 就重新開始那一天）；IndexedDB `dl-models`（手動載入過的 GLB）。
+- 存檔：localStorage `dl-save`（v5：愛心、升級、收集物、天數、客人進度，加上 `cur`＝今天進行到一半的狀態：訂單、托盤、委託進度、地上的東西、夜間營業、是否已打烊，由 `snapDay`／`restoreDay` 處理；每 5 秒與關頁時自動存。舊存檔沒有 `cur` 就重新開始那一天）；IndexedDB `dl-models`（手動載入過的 GLB）。`dl-save-prev`＝用備份換掉以前的進度。
 - 進行中的隨機事件也存在 `cur.evt`（`snapEvent`／`restoreEvent`：種類、要還給誰、在手上或地上的位置），重新整理後接得回來。玩家選過的音效與畫質記在 localStorage `dl-set`（`SET`、`saveSet`），和遊戲進度分開。
 - 畫質：高＝環境光遮蔽＋像素比上限 1.5＋陰影圖 4096（手機 2048）；低＝像素比上限 1.25＋陰影圖 1024、每兩格重畫一次陰影（`resize`、`shadowQuality`）。手機預設低。
 - 泡泡換行（`bubbleLines`）：先試一行或在標點後面換行（字從 38 縮到 29），沒有適合的標點才用 `wrapText`（瀏覽器有 `Intl.Segmenter` 就以詞為單位）。寫台詞時一段約 9 個字內放一個標點，斷行最好看。
@@ -146,6 +148,9 @@ docs/             玩法與建模的規劃文件
 - 小雲 `PUFF` 也不是客人：不在 `NPCS`，長相是 skyland.js 的 `puff`（程式做的，沒有模型檔），停在噴泉邊和奶泡雲上是同一朵，由 `milkSync` 決定今天在不在。
 - 互動優先順序（`actRank`、`hasBiz`，主迴圈挑 `nearest` 時用）：同時站在好幾樣東西旁邊時，還沒開店的牌子最先，再來是有事要做的（交得出去的飲料、委託與失物、有話想說、咖啡機、配料台、門、雲橋），最後才是單純打招呼和看畫；同一級才比誰近、面向誰。牌子旁邊有人擋著時，搆得到的距離從 2.4 放寬到 3.6 公尺（`OPEN_SIGN.range`）。新增一種「把東西交給居民」的事時，`hasBiz` 也要加。
 - 箭頭帶路去小島時（`objective` 回傳雲橋 `DOORS.*`，或沒有點單的居民），主迴圈的 `lead` 會是 true：只顯示名字、提示用 `reqHint`，不要去查飲料。會被箭頭指到的東西都要有 `top`。改帶路時記得測「店開著、暫時沒有訂單」。
+- 開場畫面（main.js 最後面的「開場畫面」區塊：`OPEN`、`coverStep`、`coverReady`、`coverGo`、`coverGlide`；畫面在 index.html 的 `#load`，文字在 data.js 的 `COVER`）：載入時是奶油色的底加進度條，角色、道具、建築、地標都載好（`charsUp`、`townUp`）才露出小鎮，按「開始／繼續」（或 Enter、空白鍵、E）鏡頭滑到小泡身後。這樣玩家不會看到舊造型突然換成模型。等超過 6 秒會出現「不等了，先進小鎮」，照舊邊玩邊換。開場時 `step` 只跑 `coverStep`，遊戲完全不動；遊戲的按鈕與面板由 `body.cover` 藏起來（備份面板除外）。鏡頭角度再偏一點就會被噴泉旁的 Mori 或樹擋住。試玩入口（`?try=`）沒有開場畫面。寫自動測試時用 `__game.coverGo(true)` 直接開始。模型檔由 `pull` 一起下載、`pulled` 輪流取用。
+- 備份進度（main.js 的「備份進度」區塊：`renderKeep`、`keepPack`、`keepLook`、`keepSwap`；面板 `#keep`，文字在 data.js 的 `KEEP`）：入口在開場畫面、電腦右下角「備份」、手機選單。可以存成檔案或複製文字；讀回時先說明是第幾天、幾顆愛心，問過才換。換掉以前的進度留在 localStorage `dl-save-prev`，可以「換回原本的進度」。每季最後一天的打烊小結，太久沒備份（`SET.bak`＝上次備份是第幾天）會多一行小字。試玩時沒有。
+- 「載入模型」按鈕（class `dev`）只有在自己電腦上開（localhost）才出現，公開網站看不到。
 - 試玩入口（`TRIAL` 在 data.js；`TRY`、`loadSave`、`tryPanel`、`tryStart` 在 main.js；面板 `#trial`、右上角按鈕 `#tryBtn`）：網址加 `?try=oven`（烤爐島）、`?try=hue`（三色島）、`?try=bud`（燈芽島）或 `?try=milk`（奶泡雲）（英文的 `?try=en` 見下一項）就用 `TRIAL` 裡現成的進度開始，走平常的讀檔流程，可以選「第一次上島」或「打烊後，和居民一起去」（`&at=first`；烤爐島 `&at=pip`、三色島 `&at=juno`、燈芽島 `&at=lulu`、奶泡雲 `&at=mori` 直接上島；`save` 寫 `night:true` 就從夜間營業開始）。**試玩時不讀也不寫玩家的存檔與設定**（`save`、`saveSet` 看到 `TRY` 就不寫；新增存檔的地方也要照做）。同一頁只開始一次，換一段就重新載入。沒有 `?try=` 或名字打錯就是平常的遊戲。新增一座島：`TRIAL` 加一項（key＝`LAND` 的島名）。開始前會等 `LAND[島名].cast()` 裡的人物模型下載好。
 - 英文試玩（`?try=en`；`TRIAL.en` 在 data.js；`EN`、`_t`、`DAY1` 在 main.js 主程式開頭）：從第一天開店玩到打烊小結，按「Finish the preview」出現結束畫面（`tryPanel(true)`，文字在 `TRIAL.en.end`）。沒有 `save` 所以是全新的第一天，一樣不讀也不寫玩家的存檔。`DAY1`＝只玩第一天：打烊小結不出現夜間營業、上樓、作客。**平常的中文遊戲 `EN` 是 null，`_t` 原樣回傳中文，畫面不變。**
   - 在 main.js 寫會顯示給玩家看的中文時，一律包 `_t`：一般字串 `_t('開店囉！')`，有變數的寫 ``_t`送給 ${n.name}` ``（對照表的 key 是 `送給 {0}`）。data.js 的文字不用包，啟動時由 `EN.fill([...])` 整批換掉（新的一組資料要加進那份清單）；HTML 裡固定的字由 `EN.page` 換。拿顯示用的文字來比對或存檔會出錯，請用 id。
