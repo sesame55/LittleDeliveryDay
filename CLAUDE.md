@@ -18,7 +18,7 @@ css/style.css     畫面樣式
 js/main.js        主程式
 js/model-config.js  模型設定
 js/text/          文字：data.js
-js/town/          小鎮：decor.js 裝飾、movable.js 會動的門窗、snacks.js 點心
+js/town/          小鎮：decor.js 裝飾、movable.js 會動的門窗、snacks.js 點心、alive.js 花草鴿子的反應
 js/rooms/         房間：rooms.js 居民家、home.js 小泡的房間
 js/islands/       小島：skyland.js 共用零件，lighthouse.js、isle.js、oven.js、hue.js、bud.js、milk.js
 js/book/          咖啡簿：book.js、passport.js
@@ -32,17 +32,22 @@ docs/             玩法與建模的規劃文件
 
 ### 畫面與主程式
 - `index.html`：只有畫面結構（按鈕、面板）、開場畫面、分享連結時的預覽文字（`og:`）和 importmap（Three.js r170 從 cdn.jsdelivr.net 載入）。沒有建置步驟。
-- `js/main.js`：主程式（一個 ES module，約 3,700 行）。用 `/* ---------- 某某 ---------- */` 分區塊，本文件說的「main.js 的某某區塊」就是搜尋那個標題。
+- `js/main.js`：主程式（一個 ES module，約 3,800 行）。用 `/* ---------- 某某 ---------- */` 分區塊，本文件說的「main.js 的某某區塊」就是搜尋那個標題。
 - `css/style.css`：畫面樣式（按鈕、面板、小地圖、桌機與手機版面）。
 - `js/model-config.js`：模型設定，純資料。角色（`CHARACTERS`：檔案順序、頭高、動作名稱、托盤掛點名稱、表情微調 `face`）、道具清單 `PROPS`、發光道具 `GLOW_PROPS`、物品對照（`TOP_MODELS`／`ITEM_MODELS`／`SPECIAL_MODELS`）、托盤與杯子（`TRAY`）、建築清單 `BUILDINGS`（`at`＝取代 `BLD` 哪一棟，或 `pos`；`smoke`＝煙囪位置）、咖啡店擺設 `CAFE_INSIDE`、裝飾 `DECO`、外圈地標 `LANDMARKS`。main.js 以 `import * as MC` 取用；角度一律寫「度」，程式乘 `DEG`。新增或換模型、微調位置先改這裡；各棟建築額外要做的事（切正面牆、招牌、拿掉舊木箱）留在 main.js 的 `BLD_HOOKS`。
 
 ### 文字（`js/text/`）
-- `js/text/data.js`：文字與設定資料（飲料、配料、客人最愛、故事 `STORIES`、生日、台詞 `LINES`、季節與節日 `SEASONS`、天氣、收集物名稱、新居民入住與信件、居民聊裝飾 `DECO_TALK`／`DECO_PAIR`、去居民家作客 `VISITS`、舊信 `LETTER`、平常的台詞 `MORE`、第一天教學 `GUIDE`、小泡的房間 `HOME`、燈塔篇 `LIGHT`、燈塔島 `ISLE`、烤爐島 `OVEN`、三色島 `HUE`、燈芽島 `BUD`、奶泡雲 `MILK`、小島護照 `PASS`、試玩入口 `TRIAL`）。只放純資料，不依賴程式；main.js 用 `import {…} from './data.js'` 取用。改台詞、故事優先改這裡。
+- `js/text/data.js`：文字與設定資料（飲料、配料、客人最愛、故事 `STORIES`、生日、台詞 `LINES`、季節與節日 `SEASONS`、天氣、收集物名稱、新居民入住與信件、居民聊裝飾 `DECO_TALK`／`DECO_PAIR`、去居民家作客 `VISITS`、舊信 `LETTER`、平常的台詞 `MORE`、第一天教學 `GUIDE`、小泡的房間 `HOME`、燈塔篇 `LIGHT`、燈塔島 `ISLE`、烤爐島 `OVEN`、三色島 `HUE`、燈芽島 `BUD`、奶泡雲 `MILK`、小島護照 `PASS`、坐下休息 `REST`、小鎮的回應 `ALIVE`、試玩入口 `TRIAL`）。只放純資料，不依賴程式；main.js 用 `import {…} from './data.js'` 取用。改台詞、故事優先改這裡。
 
 ### 小鎮（`js/town/`）
 - `js/town/decor.js`：小店買得到的小鎮裝飾（花圃、彩旗、露天座位、鞦韆、熱氣球；流星屑換的月亮燈、星星小路、螢火蟲、許願樹；另有 Juno 送的畫架 `easel`，不是買的）的長相、位置與動態。名稱與價格在 main.js 的 `SHOP`（`deco(...)`，`sec` 決定分區標題），等級存在 `UP`。買了才蓋（`set`）；位置 `AT` 是**放大後的實際座標**，不用再套 `M`。靜態零件由 `bake` 依材質合併，會動的群組標 `userData.move`；材質名稱 `Glow_` 開頭晚上變亮、`Season_` 開頭隨季節換色。新增裝飾：`UP` 加 id、`SHOP` 加一行、`decor.js` 的 `AT`／`where`／`BUILD` 各加一項，並確認不擋客人路線與撿拾點。
 - `js/town/movable.js`：建築模型上會動的部分（門窗、吊牌、風向標）與擺放點盆栽。
 - `js/town/snacks.js`：點心。前半是分配規則（純計算：`mix` 自動搭配、`give` 送的時候挑哪一個、`pileUp` 疊放順序），後半是可頌以外五種的長相（`make(THREE,種類)`，零件合成一塊、顏色在頂點上）和面板用的小圖示 `icon`。
+- `js/town/alive.js`：小鎮會回應小泡的長相與動作，全部不存檔、沒有聲音、不影響送貨。座標是放大後的實際座標。`init(THREE,{…})` 收主程式給的小工具，`update(dt,o)` 每格呼叫一次（`o` 的欄位寫在檔案最後）。四個部分：
+  - 花草彎腰 `bend(材質,{y0,y1,amp,n})`：在著色程式裡把靠近腳步的草往外推，離開後晃兩下彈回來。用在草 `GRASS_IM`、花 `FLOWER_IM` 和花田模型。**`mat()` 同色會共用材質，要彎的東西先 `.clone()`**，不然別的同色東西也會彎。
+  - 鴿子 `FLOCK`：平常 12 隻（還了第 13 隻的那天是 13 隻），程式做的簡化版（`event_pigeon.glb` 一隻 2.3 萬個三角形，太重）。走太近會飛開；站著不動或坐著，`trust` 慢慢從 0 到 1，牠們就自己靠過來，坐久了有一隻停到頭上。晚上、下雨、下雪時在噴泉邊縮成一團。
+  - 水窪 `PUD`：下雨天和雨停的彩虹天才有，踩過有水花、跳進去更大。壓在東西上的位置會自動略過。
+  - 雪地痕跡 `TRACK`：冬天沒有草，改成走過的地方留下痕跡，約 45 秒（下雪天 24 秒）被填平。
 
 ### 房間（`js/rooms/`）
 - `js/rooms/rooms.js`：居民家裡的房間（打烊後作客用；六位居民都有）。每間是獨立的小場景（自己的燈光、牆、地板），第一次進門才蓋（`get(id)`）。`shell` 做空房間（`floor`＝木地板顏色，或 `tile`＝格子地磚兩色；`trim` 牆上木條、`base` 底座、`light` 主燈顏色可另外指定），`door` 放門和踏墊（每家同一位置），`spot` 登記可以查看的東西，`dress` 在每次進門時依進度布置（Mori：窗台石頭、回信、相框、花、燈塔來的信、會不會走的大鐘 `R.clock`；Pip：食譜、檸檬塔、最佳助手的紙、會亮的鈴鐺；Vega：星圖上的「你」、舊名牌；Juno：大畫裡的人、跑腿粉、小泡的畫像（滿 12 杯後換成新畫布）；Lulu：小夜燈數量、第二個枕頭、牆上的星星、練習表；Pom：小幽靈線、副郵差帽、鐵盒；窗外天氣）。畫、地圖、星圖這類平面圖在 `PICS`（`drawXxx(q,w,h,s)`，320×220 的座標），房間裡（`pic`）和查看視窗用同一張，`s` 是 `visitState` 給的進度。注意：`R.back`、`R.front`、`R.w` 是房間尺寸，不要拿來放東西。座標是房間自己的，和小鎮無關、不用套 `M`。**屋裡（和燈塔島上）的人物都縮成 `PS`（0.72）倍**，空間才不會太擠；家具照原本尺寸做，跟人搭在一起用的東西（Pip 的揉麵桌）要自己乘 `PS`。擺家具時要留得下縮小後的人走過去（人離家具 `INR` 0.6 公尺、離主人約 1.4～1.6 公尺），每樣可以查看的東西都要走得到。
@@ -149,6 +154,7 @@ docs/             玩法與建模的規劃文件
 - 箭頭帶路去小島時（`objective` 回傳雲橋 `DOORS.*`，或沒有點單的居民），主迴圈的 `lead` 會是 true：只顯示名字、提示用 `reqHint`，不要去查飲料。會被箭頭指到的東西都要有 `top`。改帶路時記得測「店開著、暫時沒有訂單」。
 - 開場畫面（main.js 最後面的「開場畫面」區塊：`OPEN`、`coverStep`、`coverReady`、`coverGo`、`coverGlide`；畫面在 index.html 的 `#load`，文字在 data.js 的 `COVER`）：載入時是奶油色的底加進度條，角色、道具、建築、地標都載好（`charsUp`、`townUp`）才露出小鎮，按「開始／繼續」（或 Enter、空白鍵、E）鏡頭滑到小泡身後。這樣玩家不會看到舊造型突然換成模型。等超過 6 秒會出現「不等了，先進小鎮」，照舊邊玩邊換。開場時 `step` 只跑 `coverStep`，遊戲完全不動；遊戲的按鈕與面板由 `body.cover` 藏起來（備份面板除外）。鏡頭角度再偏一點就會被噴泉旁的 Mori 或樹擋住。試玩入口（`?try=`）沒有開場畫面。寫自動測試時用 `__game.coverGo(true)` 直接開始。模型檔由 `pull` 一起下載、`pulled` 輪流取用。
 - 備份進度（main.js 的「備份進度」區塊：`renderKeep`、`keepPack`、`keepLook`、`keepSwap`；面板 `#keep`，文字在 data.js 的 `KEEP`）：入口在開場畫面、電腦右下角「備份」、手機選單。可以存成檔案或複製文字；讀回時先說明是第幾天、幾顆愛心，問過才換。換掉以前的進度留在 localStorage `dl-save-prev`，可以「換回原本的進度」。每季最後一天的打烊小結，太久沒備份（`SET.bak`＝上次備份是第幾天）會多一行小字。試玩時沒有。
+- 坐下來休息與小鎮的回應（main.js「坐下來休息」區塊：`SIT`、`SEATS`、`seatAt`、`sitDown`、`standUp`、`sitStep`、`sitCam`、`restLine`、`aliveStep`；文字在 data.js 的 `REST`、`ALIVE`；長相在 alive.js）：廣場長椅、觀景台長椅、買了的鞦韆，走到前面按互動鍵坐下，按方向鍵、跳、或再按一次就站起來。坐著時 `sitStep` 回傳 true，那一格不走平常的移動；客人和訂單照常，旁邊的居民有事時仍可以把飲料交給他。鏡頭會放低靠近一點，廣場長椅轉到看得到小泡的臉和噴泉。坐約 3 秒（等通知都出現完）浮現一句話，挑最久沒出現過的。自動走途中坐下會先停，按「自動走」就起身出發。椅子的排序是「站到正前方才贏過打招呼」（`actRank`），不搶正事。要新增可以坐的地方：`SEATS` 加一個 `seatAt(...)`、`REST` 的 `name`／`act`／`say` 各加一項。告訴 alive.js 的居民名單用 `outside()`（只算看得到的人）；鴿子、水花發生的事由 `Alive.init` 的 `event` 接到台詞，鴿子的事一天只說一次、每位居民一天只說一次水花。
 - 「載入模型」按鈕（class `dev`）只有在自己電腦上開（localhost）才出現，公開網站看不到。
 - 試玩入口（`TRIAL` 在 data.js；`TRY`、`loadSave`、`tryPanel`、`tryStart` 在 main.js；面板 `#trial`、右上角按鈕 `#tryBtn`）：網址加 `?try=oven`（烤爐島）、`?try=hue`（三色島）、`?try=bud`（燈芽島）或 `?try=milk`（奶泡雲）就用 `TRIAL` 裡現成的進度開始，走平常的讀檔流程，可以選「第一次上島」或「打烊後，和居民一起去」（`&at=first`；烤爐島 `&at=pip`、三色島 `&at=juno`、燈芽島 `&at=lulu`、奶泡雲 `&at=mori` 直接上島；`save` 寫 `night:true` 就從夜間營業開始）。**試玩時不讀也不寫玩家的存檔與設定**（`save`、`saveSet` 看到 `TRY` 就不寫；新增存檔的地方也要照做）。同一頁只開始一次，換一段就重新載入。沒有 `?try=` 或名字打錯就是平常的遊戲。新增一座島：`TRIAL` 加一項（key＝`LAND` 的島名）。開始前會等 `LAND[島名].cast()` 裡的人物模型下載好。
 - Rye、Nib、Wick 不是客人：和 Faro 一樣不在 `NPCS`，設定在 model-config.js 的 `RYE`、`NIB`、`WICK`，第一次有雲橋時才下載模型。紀念品 `oven`（手掌大的磚窯）、`bud`（會睡覺的燈芽，白天合起來、晚上亮）在 home.js 的 `KEEP`。
