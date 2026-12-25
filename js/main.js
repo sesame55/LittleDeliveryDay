@@ -3496,7 +3496,7 @@ function sitStep(dt,moving){const s=SIT.on;if(!s){SIT.tilt=0;return false;}
   if(pos.distanceTo(SIT.last)>1.2||VISIT.id||LGT.eve){SIT.on=null;SIT.tilt=0;return false;}   // 換了一天、進屋：人已經在別的地方
   if(moving||!onGround||SCN.on)standUp();onGround=true;vy=0;
   SIT.k=Math.max(0,Math.min(1,SIT.k+dt*(SIT.up?-3.6:2.4)));SIT.t+=dt;const e=SIT.k*SIT.k*(3-2*SIT.k);
-  SIT.p.set(s.x,s.y,s.z);SIT.tilt=0;if(s.id==='swing'){const a=Decor.swingAngle();SIT.p.set(s.x,2.36-1.99*Math.cos(a),s.z-1.99*Math.sin(a));SIT.tilt=a*e;}
+  SIT.p.set(s.x,s.y,s.z);SIT.tilt=0;if(s.id==='swing'){const a=Decor.swingAngle();SIT.p.set(s.x,2.36-2.31*Math.cos(a),s.z-2.31*Math.sin(a));SIT.tilt=a*e;}   // 繩子長 1.99，小泡的身體比腳底高 0.32
   pos.copy(SIT.from).lerp(SIT.p,e);pos.y+=Math.sin(SIT.k*Math.PI)*0.28;SIT.last.copy(pos);
   if(!SIT.up){const d=Math.atan2(Math.sin(s.face-facing),Math.cos(s.face-facing));facing+=d*Math.min(1,dt*7);}
   else if(SIT.k<=0){SIT.on=null;pos.y=heightAt(pos.x,pos.z);return true;}
@@ -3718,7 +3718,7 @@ function step(){
   if(DAY.closed&&!VISIT.id&&!VISIT.busy&&frame%15===0&&PANELS.every(k=>$(k).classList.contains('hidden')))showDaySummary();   // 選好下一步之前，小結不會不見
   autoSaveT-=dt;if(autoSaveT<=0){autoSaveT=5;save();}
   if(frame%10===0){$('dayPill').textContent=_t`${SEASONS[CLOCK.season].name}・第 ${DAY.n} 天 · ${NIGHT.on?_t('夜'):(envT<0.2?_t('清晨'):envT<0.5?_t('上午'):envT<0.8?_t('午後'):_t('黃昏'))+' · '+WEATHER[CLOCK.weather]} · ${DAY.open||NIGHT.on?DAY.done+'/'+DAY.total:_t('準備中')}`;$('spiritBar').style.width=(spirit/spiritMax*100)+'%';document.querySelector('.spirit').classList.toggle('full',spirit>=spiritMax&&!phasing);document.querySelector('.spirit').classList.toggle('low',exhausted);}
-  camT.lerp(SIT.on===SEATS[2]?tmpV.set(SIT.on.x,1.75,SIT.on.z):tmpV.set(pos.x,pos.y+1.2,pos.z),Math.min(1,dt*(SIT.on?3:6)));sitCam(dt);
+  camT.lerp(SIT.on===SEATS[2]?tmpV.set(SIT.on.x,1.5,SIT.on.z):tmpV.set(pos.x,pos.y+1.2,pos.z),Math.min(1,dt*(SIT.on?3:6)));sitCam(dt);
   {const on=onDeck(pos.x,pos.z)&&pos.y<1.5;scenic+=((on?1:0)-scenic)*Math.min(1,dt*1.2);if(on&&!wasDeck)deckTurn=true;wasDeck=on;if(down&&down.drag)deckTurn=false;
    if(on&&!deckToast&&!LGT.eve){deckToast=true;toast(LGT.s>=4?LIGHT.deck:MAIL.day?LETTER.after.deck:_t('雲海裡的燈塔……浮島就是繫在那裡。Mori 等的信，就是從那邊寄出來的'),4.5);}
    if(on&&deckTurn){const ty=Math.atan2(-Math.cos(DECK.ang),-Math.sin(DECK.ang))+(SIT.on&&!SIT.up?0.5:0);   // 坐著時偏一點，燈塔才不會被小泡擋住
