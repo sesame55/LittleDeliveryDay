@@ -68,41 +68,68 @@ kbd{display:inline-block;min-width:26px;padding:2px 7px;border:1px solid var(--l
 .who b{font-size:15px}.who small{opacity:.65;margin-left:6px}
 .who ul{margin:6px 0 0;padding-left:18px;font-size:14px}
 .who li.lock{opacity:.5;list-style:circle}
-/* 咖啡簿：書籤＋翻頁。書籤是垂在書頁上緣的緞帶，選中的那條比較長、顏色比較深 */
-.booktabs{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 -14px;padding-left:14px;position:relative;z-index:3;pointer-events:none}   /* 往下壓 14px：緞帶尾巴垂在書頁上緣，疊在書頁前面 */
-.booktabs button{pointer-events:auto;border:0;background:var(--c);color:#fff;font:600 14px/1.2 "Noto Sans TC",sans-serif;padding:7px 12px 12px;border-radius:6px 6px 0 0;
-  clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 6px),0 100%);filter:saturate(.55) brightness(1.08);transform:translateY(-4px);transition:transform .15s,filter .15s;cursor:pointer;text-shadow:0 1px 1px rgba(0,0,0,.18)}
+/* 咖啡簿：一本咖啡色封面的手帳。封面是 #book 自己，車縫線是 outline（捲動時不會跟著跑），裡面是書籤（booktabs）、書頁（bookpages）、翻頁按鈕（booknav） */
+#book{--pen:"Iansui","Noto Sans TC",sans-serif;background:radial-gradient(120% 90% at 20% 0,rgba(255,226,186,.16),transparent 60%),#6b4a39;outline:1.5px dashed rgba(255,232,200,.34);outline-offset:-9px;box-shadow:0 10px 34px rgba(50,36,26,.36),inset 0 0 0 1px rgba(255,235,205,.16);scrollbar-color:rgba(255,235,205,.4) transparent}
+#book h2{display:inline-block;margin:0 0 8px;padding:3px 16px 4px;background:#fbf2dd;color:#5b3d2e;border-radius:4px;box-shadow:0 1px 3px rgba(0,0,0,.25);font-family:var(--pen);font-weight:400;letter-spacing:.12em;transform:rotate(-1.2deg)}
+#book>p{color:#f4e6cf}#book .x{color:#f4e6cf}#book button:focus-visible{outline-color:#f6d9a4}
+/* 書籤：垂在書頁上緣的緞帶，上面有小小的臉；選中的那條比較長、顏色比較深 */
+.booktabs{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 -14px;padding-left:14px;position:relative;z-index:3;pointer-events:none}   /* 往下壓 14px：緞帶尾巴疊在書頁前面 */
+.booktabs button{pointer-events:auto;border:0;background:var(--c);color:#fff;font:600 14px/1.2 "Noto Sans TC",sans-serif;padding:5px 11px 12px 6px;border-radius:7px 7px 0 0;display:flex;align-items:center;gap:6px;
+  clip-path:polygon(0 0,100% 0,100% 100%,50% calc(100% - 6px),0 100%);filter:saturate(.7) brightness(.95);transform:translateY(-4px);transition:transform .15s,filter .15s;cursor:pointer;text-shadow:0 1px 1px rgba(0,0,0,.25)}
 .booktabs button:hover{filter:none;transform:translateY(-2px)}
 .booktabs button[aria-selected="true"]{filter:none;transform:translateY(0);padding-bottom:18px}
-.bookpages{position:relative;z-index:1;display:grid;grid-template-columns:1fr;background:#fffdf8;border:1px solid var(--line);border-top:4px solid var(--tab,#c9b28c);border-radius:4px 14px 14px 14px;box-shadow:0 2px 0 #eadfca,0 4px 0 #e2d6bf}
-.bookpages.spread{grid-template-columns:1fr 1fr;background:linear-gradient(90deg,#fffdf8 0,#fffdf8 calc(50% - 14px),#efe6d4 50%,#fffdf8 calc(50% + 14px),#fffdf8 100%)}
-.bookpages .page{padding:26px 16px 14px;border-top:0}
-.bookpages.spread .page+.page{border-left:1px dashed var(--line)}
-.bookpages h3{margin:12px 0 2px;font-size:15px;color:var(--sage)}
+.face{display:block;flex:none;width:28px;height:28px;border-radius:50%;background-color:rgba(255,253,246,.42);background-size:230%;background-repeat:no-repeat}.face.pp{line-height:0}.face.pp svg{width:100%;height:100%}
+/* 書頁：米色的紙，左右和下面看得到一疊紙的邊 */
+.bookpages{--paper2:#fffaf0;position:relative;z-index:1;display:grid;grid-template-columns:1fr;background:var(--paper2);border-top:5px solid var(--tab,#c9b28c);border-radius:5px 5px 8px 8px;color:#3f3a33;
+  box-shadow:0 1px 0 #cdbb9d,0 3px 0 #f5ead6,0 4px 0 #cdbb9d,0 6px 0 #f5ead6,0 7px 0 #b9a585,2px 3px 0 #efe2cb,-2px 3px 0 #efe2cb,0 14px 12px -6px rgba(30,18,10,.4)}
+.bookpages.spread{grid-template-columns:1fr 1fr;background:linear-gradient(90deg,var(--paper2) 0,var(--paper2) calc(50% - 34px),#f1e5cf calc(50% - 8px),#dccbad 50%,#f1e5cf calc(50% + 8px),var(--paper2) calc(50% + 34px))}
+.bookpages .page{position:relative;padding:26px 16px 16px;border-top:0;overflow:hidden}
+.bookpages h3{margin:14px 0 4px;font-size:15px;color:var(--sage);color:color-mix(in srgb,var(--tab) 62%,#3a2c22);display:flex;align-items:center;gap:8px}
+.bookpages h3::after{content:"";flex:1;height:0;border-top:1.5px dotted currentColor;opacity:.35}
 .bookpages .page>h3:first-child{margin-top:0}
-.bookpages small.req{margin:0;opacity:.65}
-.bookpages .blank{display:flex;align-items:center;justify-content:center;text-align:center;opacity:.55;font-size:15px}
+.bookpages small.req{display:block;margin:0;opacity:.7;font-size:13px}
+.bookpages .blank{display:flex;align-items:center;justify-content:center;text-align:center;font-family:var(--pen);font-size:16px;color:#8c8071}
 .bookpages.turn-next{animation:pageNext .35s ease-out}
 .bookpages.turn-prev{animation:pagePrev .35s ease-out}
 @keyframes pageNext{from{transform:perspective(1400px) rotateY(-14deg) translateX(24px);transform-origin:left;opacity:.2}to{transform:none;opacity:1}}
 @keyframes pagePrev{from{transform:perspective(1400px) rotateY(14deg) translateX(-24px);transform-origin:right;opacity:.2}to{transform:none;opacity:1}}
 @media(prefers-reduced-motion:reduce){.bookpages.turn-next,.bookpages.turn-prev{animation:none}}
+/* 居民頁：貼上去的照片、名字、最愛 */
+.pola{position:relative;flex:none;display:block;width:92px;padding:5px 5px 13px;background:#fff;box-shadow:0 2px 6px rgba(80,55,35,.28);transform:rotate(-3deg)}
+.pola span{display:block;overflow:hidden;background:var(--tab);background:linear-gradient(rgba(255,255,255,.62),rgba(255,255,255,.4)),var(--tab)}.pola img{display:block;width:100%;height:auto}
+.pola::before{content:"";position:absolute;left:50%;top:-8px;width:44px;height:15px;margin-left:-22px;background:var(--tab);opacity:.6;transform:rotate(2deg)}   /* 紙膠帶 */
+.rh{display:flex;gap:16px;align-items:center}.rh>div{flex:1;min-width:0}.rh b{display:block;font:400 24px/1.2 var(--pen)}.rh small{display:block;margin:0 0 4px;font-size:13px}
+.rh .like{display:flex;gap:7px;align-items:center;margin:2px 0 0;font-size:14px;line-height:1.35;color:#7a5138}.rh .like svg{flex:none;width:26px;height:26px;margin:0;color:#b09a80}
+/* 集點卡：12 個小杯子，會解鎖故事的那幾杯下面有一顆小點 */
+.pts{display:flex;align-items:center;gap:10px;margin-top:12px;padding:5px 10px 2px;border:1.5px dashed var(--tab);border-radius:10px;background:rgba(255,255,255,.6)}.pts small{flex:none;margin:0;font-size:13px;opacity:.8}
+.cups{flex:1;display:grid;grid-template-columns:repeat(12,1fr);color:var(--tab)}.cups i{position:relative;line-height:0;padding-bottom:7px;opacity:.6}.cups i.on{opacity:1}.cups svg{width:100%;max-width:25px;height:auto}
+.cups i.st::after{content:"";position:absolute;left:44%;bottom:1px;width:5px;height:5px;margin-left:-2.500px;border-radius:50%;background:#c8893f}
+/* 小故事：一條一條的手寫筆記，前面的圓圈是第幾杯（第幾次委託） */
+.bookpages ul{list-style:none;padding:0;margin:4px 0 0;font-family:var(--pen);font-size:15px;line-height:1.5}
+.bookpages li{display:flex;gap:9px;padding:5px 0;border-bottom:1px solid rgba(120,90,60,.13)}.bookpages li:last-child{border-bottom:0}.bookpages li span,.isl p{text-wrap:pretty}
+.bookpages li>i{flex:none;width:22px;height:22px;margin-top:1px;border-radius:50%;background:var(--tab);color:#fff;font:700 12px/22px "Noto Sans TC",sans-serif;text-align:center}
+.bookpages li.lock{opacity:1;color:#a2968a;font-family:"Noto Sans TC",sans-serif;font-size:14px}.bookpages li.lock>i{background:none;color:#a2968a;box-shadow:inset 0 0 0 1.5px rgba(150,130,108,.45)}
+/* 作客小記：另外貼上的一張便條 */
+.memo{position:relative;margin:18px 2px 6px;padding:12px 14px 6px;background:#fdf0cf;background:color-mix(in srgb,var(--tab) 13%,#fff6df);box-shadow:0 2px 5px rgba(90,64,40,.2);transform:rotate(.5deg)}
+.memo::before{content:"";position:absolute;right:26px;top:-7px;width:52px;height:14px;background:var(--tab);opacity:.5;transform:rotate(-3deg)}.memo h3{margin-top:0}.memo li{border-bottom-color:rgba(120,90,60,.16)}.memo li::before{content:"";flex:none;width:7px;height:7px;margin:8px 0 0 2px;border-radius:50%;background:var(--tab)}
+.mark{position:absolute;right:10px;bottom:8px;width:112px;height:112px;color:var(--tab);opacity:.28;pointer-events:none}.bookpages .page>:not(.mark){position:relative;z-index:1}
 /* 小島護照：咖啡簿最後一個書籤。每座島一格，左邊是印章（passport.js），右邊是說明 */
 .bookpages .pass{background:repeating-radial-gradient(circle at 50% 130%,rgba(83,112,154,.07) 0 1px,transparent 1px 11px)}
-.pid{display:flex;gap:12px;align-items:center;padding-bottom:12px}.pid>i{flex:none;width:54px;line-height:0;padding:3px;background:#fff;border:1px solid var(--line);transform:rotate(-2deg)}.pid svg{width:100%;height:auto;display:block}
-.pid b{display:block;font-size:19px;color:#3f5a80}.pid small{display:block;margin:0}.pid p{margin:4px 0 0;font-size:14px}
+.pid{display:flex;gap:16px;align-items:center;padding-bottom:12px}.pid .pola{width:78px}
+.pid b{display:block;font:400 22px/1.25 var(--pen);color:#3f5a80}.pid small{display:block;margin:0}.pid p{margin:4px 0 0;font-size:14px}
 .isl{display:grid;grid-template-columns:88px 1fr;gap:12px;align-items:center;border-top:1px dashed rgba(83,112,154,.35);padding:8px 0;min-height:98px}
 .bookpages .pass>.isl:first-child{border-top:0}.pass .nw{white-space:nowrap}
 .mini{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;padding:0 0 10px}.mini .st svg{width:100%;max-width:56px;transform:rotate(var(--rot,0deg))}
 .pass .st{display:block;font-style:normal;line-height:0;color:rgba(83,112,154,.38)}.isl .st svg{width:88px;height:88px;transform:rotate(var(--rot,0deg))}
-.isl p{margin:2px 0 0;font-size:14px;line-height:1.45}.bookpages .pass .isl p b{font-size:inherit}.isl p.req{font-size:13px;opacity:.7}.isl:not(.done)>div{opacity:.75}
+.isl p{margin:2px 0 0;font-size:14px;line-height:1.45}.isl.done p:not(.req){font-family:var(--pen);font-size:15px}.bookpages .pass .isl p b{font-size:inherit}.isl p.req{font-size:13px;opacity:.7}.isl:not(.done)>div{opacity:.75}
 .isl em{display:inline-block;font-style:normal;font-size:12px;font-weight:700;color:#fff;background:#53709a;border-radius:999px;padding:1px 9px;margin-left:8px;vertical-align:1px}
 .fresh .st svg,.mini .fresh svg{animation:stampIn .45s .35s cubic-bezier(.3,1.5,.6,1) backwards}
 @keyframes stampIn{from{transform:rotate(calc(var(--rot,0deg) + 14deg)) scale(1.9);opacity:0}to{transform:rotate(var(--rot,0deg)) scale(1);opacity:1}}
 @media(prefers-reduced-motion:reduce){.fresh .st svg,.mini .fresh svg{animation:none}}
-.booknav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0 -14px;padding:6px 0 14px;position:sticky;bottom:-14px;z-index:2;background:var(--paper)}
-.booknav button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 14px;font:inherit;font-size:14px;min-height:36px;color:var(--ink);cursor:pointer}
-.booknav button:disabled{opacity:.35;cursor:default}
+.booknav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px -4px -14px;padding:7px 4px 14px;position:sticky;bottom:-14px;z-index:2;background:#6b4a39;color:#f4e6cf}   /* 跟封面同色，書頁捲動時從它後面過去 */
+.booknav button{border:0;background:#fbf2dd;box-shadow:0 1px 3px rgba(0,0,0,.25);border-radius:999px;padding:6px 14px;font:inherit;font-size:14px;min-height:36px;color:var(--ink);cursor:pointer}
+.booknav button:disabled{opacity:.4;cursor:default;background:none;box-shadow:inset 0 0 0 1px #f4e6cf;color:inherit}
+.booknav::after{content:"";position:absolute;left:0;right:0;bottom:8px;border-bottom:1.5px dashed rgba(255,232,200,.34)}   /* 這一段會蓋住封面下緣的車縫線，所以自己補一條 */
 #bookPg{font-size:13px;opacity:.65}
 .bottom{bottom:0;align-items:flex-end}
 .mid{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
@@ -163,6 +190,10 @@ body:not(.touch) #lookImg{display:block;width:auto;max-width:100%;max-height:30v
 .menugrid button{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 10px;font:inherit;font-size:15px;color:var(--ink);min-height:52px}
 @media(max-width:700px){
   body.touch #menuBtn{display:inline-flex;font-size:17px}
+  /* 手機的咖啡簿：放大到幾乎整個畫面；書籤只留小臉，排成一排；說明收起來 */
+  body.touch #book{left:8px;right:8px;width:auto;top:max(8px,env(safe-area-inset-top));max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));padding:16px 14px 14px}body.touch #bookTip{display:none}
+  body.touch .booktabs{flex-wrap:nowrap;gap:4px;padding:0 6px}body.touch .booktabs button{flex:1;justify-content:center;max-width:52px;padding:4px 0 13px}body.touch .booktabs button[aria-selected="true"]{padding-bottom:18px}body.touch .booktabs button>span{display:none}body.touch .face{width:34px;height:34px}
+  body.touch .bookpages .page{min-height:calc(100dvh - 194px)}
   body.touch .isl{grid-template-columns:68px 1fr;gap:12px;padding:10px 0;min-height:0}body.touch .isl .st svg{width:68px;height:68px}body.touch .isl em{display:table;margin:2px 0 3px}body.touch .bookpages .pass{padding:22px 12px 8px}
   body.touch .brand,body.touch #bookBtn,body.touch #shopBtn,body.touch #qBtn,body.touch #soundBtn,body.touch #helpBtn{display:none}
   body.touch .hud.top{padding:8px 10px;justify-content:flex-end}
@@ -203,11 +234,12 @@ body.touch #jumpBtn{display:inline-flex}
   body:not(.touch) .panel{left:50%;transform:translateX(-50%);top:132px;width:min(560px,calc(100vw - 48px));padding:24px 28px 20px;border-radius:20px;max-height:calc(100vh - 150px)}
   body:not(.touch) .panel.center{top:132px;width:min(520px,calc(100vw - 48px))}
   body:not(.touch) #shop,body:not(.touch) #help{width:min(940px,calc(100vw - 48px))}
-  body:not(.touch) #book{width:min(940px,calc(100vw - 48px))}
-  body:not(.touch) .booktabs button{font-size:16px;padding:8px 16px 14px}
-  body:not(.touch) .bookpages .page{padding:32px 26px 20px;min-height:min(430px,calc(100vh - 400px))}
-  body:not(.touch) .bookpages h3{font-size:17px}
-  body:not(.touch) .isl p.req{font-size:14px}body:not(.touch) .isl{grid-template-columns:104px 1fr;gap:16px;min-height:118px}body:not(.touch) .isl .st svg{width:104px;height:104px}body:not(.touch) .isl p{font-size:15px}body:not(.touch) .pid>i{width:62px}
+  body:not(.touch) #book{width:min(980px,calc(100vw - 48px))}
+  body:not(.touch) .booktabs button{font-size:16px;padding:6px 14px 13px 7px}body:not(.touch) .booktabs button[aria-selected="true"]{padding-bottom:19px}
+  body:not(.touch) .bookpages .page{padding:27px 26px 16px;min-height:min(430px,calc(100vh - 400px))}
+  body:not(.touch) .bookpages h3{font-size:17px}body:not(.touch) .bookpages ul{font-size:17px;line-height:1.38}body:not(.touch) .bookpages li{padding:4px 0}body:not(.touch) .bookpages li.lock{font-size:15px}body:not(.touch) .pola{width:108px;padding:6px 6px 14px}body:not(.touch) .rh{gap:20px}body:not(.touch) .rh b{font-size:29px}
+  body:not(.touch) #book{padding-top:16px}body:not(.touch) #book h2{margin:0 16px 5px 0;vertical-align:middle}body:not(.touch) #bookTip{display:inline-block;margin:0 0 8px;font-size:15.5px;vertical-align:middle}
+  body:not(.touch) .isl p.req{font-size:14px}body:not(.touch) .isl{grid-template-columns:104px 1fr;gap:16px;min-height:118px}body:not(.touch) .isl .st svg{width:104px;height:104px}body:not(.touch) .isl p{font-size:15px}body:not(.touch) .isl.done p:not(.req){font-size:17px}body:not(.touch) .pid .pola{width:88px}
   body:not(.touch) .booknav{margin-bottom:-20px;padding-bottom:20px;bottom:-20px}
   body:not(.touch) #shopList{display:grid;grid-template-columns:1fr 1fr;column-gap:32px}
   body:not(.touch) #shopList .sub{grid-column:1/-1;margin-top:10px}

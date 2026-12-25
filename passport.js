@@ -35,6 +35,3 @@ export function stamp(id,txt=''){const S=STAMPS[id];
 // 還沒蓋的空位：同一種外框，虛線
 export function blank(id){const S=STAMPS[id];
   return `<svg viewBox="-2 -2 124 124" aria-hidden="true"><path d="${S.frame}" fill="none" stroke="currentColor" stroke-width="2.400" stroke-dasharray="6 6" stroke-linecap="round"/><text x="60" y="73" text-anchor="middle" font-size="36" font-weight="700" fill="currentColor">？</text></svg>`;}
-// 護照上的大頭照：小泡（白白圓圓的、綠色圍巾）
-export function photo(){return `<svg viewBox="0 0 72 88" aria-hidden="true"><rect width="72" height="88" rx="4" fill="#cfe0ea"/><path d="M10 88C8 60 12 18 36 18s28 42 26 70z" fill="#fbf8f0"/><path d="M12 63c10 9 38 9 48 0l1.500 9c-12 9 -39 9 -51 0z" fill="#6f9160"/><path d="M46 70l9 -2l3 14l-9 3z" fill="#5f8052"/>
-  <g fill="#3a3f45"><ellipse cx="27.500" cy="44" rx="2.500" ry="3.400"/><ellipse cx="44.500" cy="44" rx="2.500" ry="3.400"/></g><g fill="#f2b9ad" fill-opacity=".75"><ellipse cx="21.500" cy="50.500" rx="4" ry="2.400"/><ellipse cx="50.500" cy="50.500" rx="4" ry="2.400"/></g><path d="M33 50q3 2.800 6 0" fill="none" stroke="#3a3f45" stroke-width="1.700" stroke-linecap="round"/></svg>`;}
